@@ -5,6 +5,7 @@ import { memo } from 'react';
 import type { ChatMessage } from '@/lib/matchr/types';
 import type { SendState } from '@/lib/matchr/chat/useConversation';
 import { describeMessage, fileTypeLabel, formatBytes, formatClock, formatDuration } from '@/lib/matchr/chat/format';
+import { Avatar } from '../ui';
 import { Icon } from '../icons';
 
 function ticks(m: ChatMessage, send?: SendState) {
@@ -43,9 +44,12 @@ function Attachment({ m }: { m: ChatMessage }) {
   }
 }
 
-export const MessageBubble = memo(function MessageBubble({ m, mine, joinTop, joinBottom, send, onOpenActions, onRetry, onDiscard }: {
+export const MessageBubble = memo(function MessageBubble({ m, mine, avatar, name, joinTop, joinBottom, send, onOpenActions, onRetry, onDiscard }: {
   m: ChatMessage;
   mine: boolean;
+  /** The other person, for the small picture by the last bubble of their run (phones). */
+  avatar?: string | null;
+  name?: string;
   /** Part of a run from the same sender: the joined corners tighten. */
   joinTop?: boolean;
   joinBottom?: boolean;
@@ -56,11 +60,14 @@ export const MessageBubble = memo(function MessageBubble({ m, mine, joinTop, joi
 }) {
   const deleted = !!m.deleted_at;
   const clientId = m.client_msg_id ?? m.id.replace(/^temp-/, '');
+  const meta = <>{m.edited_at && !deleted ? 'edited · ' : ''}{formatClock(m.created_at)}{mine && !deleted && <> {ticks(m, send)}</>}</>;
   const grouped = new Map<string, number>();
   for (const r of m.reactions ?? []) grouped.set(r.emoji, (grouped.get(r.emoji) ?? 0) + 1);
 
   return (
     <div className={`bubble-row${mine ? ' bubble-row--mine' : ''}${joinTop ? ' bubble-row--join-top' : ''}${joinBottom ? ' bubble-row--join-bottom' : ''}`}>
+      {!mine && <span className="bubble-row__pic" aria-hidden="true">{!joinBottom && <Avatar src={avatar} name={name} size={30} />}</span>}
+      <div className="bubble-row__col">
       <div
         className={deleted ? 'bubble bubble--deleted' : 'bubble'}
         role="button" tabIndex={0} aria-label="Message options"
@@ -80,12 +87,10 @@ export const MessageBubble = memo(function MessageBubble({ m, mine, joinTop, joi
               </div>
             )}
             <Attachment m={m} />
-            {m.content && <div style={m.attachment ? { marginTop: 6 } : undefined}>{m.content}</div>}
+            {m.content && <div style={m.attachment ? { marginTop: 6 } : undefined}>{m.content}<span className="bubble__spacer" aria-hidden="true">{meta}</span></div>}
           </>
         )}
-        <div className="bubble__meta">
-          {m.edited_at && !deleted ? 'edited · ' : ''}{formatClock(m.created_at)}{mine && !deleted && <> {ticks(m, send)}</>}
-        </div>
+        <div className="bubble__meta">{meta}</div>
         {send?.status === 'uploading' && <div className="small">Uploading {Math.round((send.progress ?? 0) * 100)}%</div>}
       </div>
       {grouped.size > 0 && (
@@ -98,6 +103,7 @@ export const MessageBubble = memo(function MessageBubble({ m, mine, joinTop, joi
           <button className="btn btn--ghost btn--sm" onClick={() => onDiscard(clientId)}>Delete</button>
         </div>
       )}
+      </div>
     </div>
   );
 });

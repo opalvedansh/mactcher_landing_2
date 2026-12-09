@@ -18,9 +18,11 @@ export default function TabsLayout({ children }: { children: React.ReactNode }) 
   const pathname = usePathname() || '';
   const unread = useUnreadNotifications();
   const isOn = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  // Screens the app pushes on top of the tabs: on phones they cover the tab bar.
+  const bare = /^\/app\/(notifications|create-post|p\/|profile\/)/.test(pathname);
 
   return (
-    <div className="shell">
+    <div className={bare ? 'shell shell--bare' : 'shell'}>
       <nav className="nav" aria-label="Main">
         <Link href="/app/home" className="nav__brand"><MatchrLogo size={30} /> Matchr</Link>
         {TABS.map((t) => (

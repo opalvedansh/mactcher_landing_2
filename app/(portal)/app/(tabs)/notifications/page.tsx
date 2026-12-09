@@ -69,7 +69,7 @@ export default function NotificationsPage() {
       <div className="notifs-head">
         <button className="icon-btn" onClick={() => router.back()} aria-label="Back"><Icon name="back" /></button>
         <h1>Notifications</h1>
-        {unread && <button className="notifs-head__all" onClick={() => markRead().catch(() => {})}>Mark all read</button>}
+        <button className="notifs-head__all" disabled={!unread} onClick={() => markRead().catch(() => {})}>Mark all read</button>
       </div>
       {error ? (
         <EmptyState icon="cloudOff" tone="muted" title="Couldn't load notifications" body="Check your connection and try again."

@@ -122,6 +122,37 @@ export function Inbox({ openMatchId }: { openMatchId: string | null }) {
   const fresh = q ? [] : shown.filter((m) => !m.last_message_at);
   const talking = q ? shown : shown.filter((m) => m.last_message_at);
 
+  const row = (m: (typeof shown)[number]) => {
+    const person = matchPerson(m, isBrand);
+    const mine = m.last_message_sender === myId;
+    const unread = m.unread_count ?? 0;
+    const isNew = !m.last_message_at;
+    const muted = !!m.muted_until && new Date(m.muted_until) > new Date();
+    const ticks = mine && !m.last_message_deleted_at ? (m.last_message_read_at ? 'read' : m.last_message_delivered_at ? 'delivered' : 'sent') : null;
+    return (
+      <Link key={m.match_id} href={`/app/messages/${m.match_id}`} className="chat-row" aria-current={m.match_id === openMatchId ? 'true' : undefined}
+        aria-label={`${person.name}${unread ? `, ${unread} unread` : ''}`}>
+        <span className={isNew ? 'chat-row__avatar chat-row__avatar--new' : 'chat-row__avatar'}><Avatar src={person.avatar} name={person.name} size={56} /></span>
+        <span className="chat-row__main">
+          <span className={unread ? 'chat-row__name chat-row__name--unread' : 'chat-row__name'}><span className="ellipsis">{person.name}</span>{person.verified && <Verified size={15} />}</span>
+          {isNew ? <span className="chat-row__new ellipsis">New match. Say hello.</span> : (
+            <span className="chat-row__preview">
+              {ticks && <span className={ticks === 'read' ? 'chat-row__tick chat-row__tick--read' : 'chat-row__tick'} aria-label={ticks === 'read' ? 'Read' : ticks === 'delivered' ? 'Delivered' : 'Sent'}><Icon name={ticks === 'sent' ? 'check' : 'checks'} size={16} /></span>}
+              <span className={`ellipsis${unread ? ' chat-row__text--unread' : ''}${m.last_message_deleted_at ? ' chat-row__text--deleted' : ''}`}>{previewText(m, mine)}</span>
+            </span>
+          )}
+        </span>
+        <span className="chat-row__meta">
+          <span className={unread && !muted ? 'chat-row__time chat-row__time--unread' : 'chat-row__time'}>{formatListTime(m.last_message_at || m.matched_at)}</span>
+          <span className="chat-row__badges">
+            {muted && <span className="chat-row__muted" aria-label="Muted"><Icon name="bellOff" size={14} /></span>}
+            {unread > 0 && <span className={muted ? 'chat-row__count chat-row__count--muted' : 'chat-row__count'}>{unread}</span>}
+          </span>
+        </span>
+      </Link>
+    );
+  };
+
   // Laid out like the app's chat list (mymatcher ChatScreen).
   return (
     <div className="inbox">
@@ -130,7 +161,7 @@ export function Inbox({ openMatchId }: { openMatchId: string | null }) {
         <span className="m-header__logo"><MatchrLogo size={34} /> Matchr</span>
         <NotificationBell />
       </div>
-      <div className="screen-head screen-head--inbox"><h1>Messages</h1><span className="screen-head__bell"><NotificationBell /></span></div>
+      <div className="screen-head screen-head--inbox"><h1><span className="wide-only">Messages</span><span className="phone-only">Chat</span></h1><span className="screen-head__bell"><NotificationBell /></span></div>
       <label className="search-pill">
         <Icon name="search" size={18} />
         <input type="search" placeholder="Search chats" aria-label="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -172,38 +203,9 @@ export function Inbox({ openMatchId }: { openMatchId: string | null }) {
           </section>
         )}
         {talking.length > 0 && fresh.length > 0 && <h2 className="inbox__label">Conversations</h2>}
-        <div className="chat-list">
-          {talking.map((m) => {
-            const person = matchPerson(m, isBrand);
-            const mine = m.last_message_sender === myId;
-            const unread = m.unread_count ?? 0;
-            const isNew = !m.last_message_at;
-            const muted = !!m.muted_until && new Date(m.muted_until) > new Date();
-            const ticks = mine && !m.last_message_deleted_at ? (m.last_message_read_at ? 'read' : m.last_message_delivered_at ? 'delivered' : 'sent') : null;
-            return (
-              <Link key={m.match_id} href={`/app/messages/${m.match_id}`} className="chat-row" aria-current={m.match_id === openMatchId ? 'true' : undefined}
-                aria-label={`${person.name}${unread ? `, ${unread} unread` : ''}`}>
-                <span className={isNew ? 'chat-row__avatar chat-row__avatar--new' : 'chat-row__avatar'}><Avatar src={person.avatar} name={person.name} size={56} /></span>
-                <span className="chat-row__main">
-                  <span className={unread ? 'chat-row__name chat-row__name--unread' : 'chat-row__name'}><span className="ellipsis">{person.name}</span>{person.verified && <Verified size={15} />}</span>
-                  {isNew ? <span className="chat-row__new ellipsis">New match. Say hello.</span> : (
-                    <span className="chat-row__preview">
-                      {ticks && <span className={ticks === 'read' ? 'chat-row__tick chat-row__tick--read' : 'chat-row__tick'} aria-label={ticks === 'read' ? 'Read' : ticks === 'delivered' ? 'Delivered' : 'Sent'}><Icon name={ticks === 'sent' ? 'check' : 'checks'} size={16} /></span>}
-                      <span className={`ellipsis${unread ? ' chat-row__text--unread' : ''}${m.last_message_deleted_at ? ' chat-row__text--deleted' : ''}`}>{previewText(m, mine)}</span>
-                    </span>
-                  )}
-                </span>
-                <span className="chat-row__meta">
-                  <span className={unread && !muted ? 'chat-row__time chat-row__time--unread' : 'chat-row__time'}>{formatListTime(m.last_message_at || m.matched_at)}</span>
-                  <span className="chat-row__badges">
-                    {muted && <span className="chat-row__muted" aria-label="Muted"><Icon name="bellOff" size={14} /></span>}
-                    {unread > 0 && <span className={muted ? 'chat-row__count chat-row__count--muted' : 'chat-row__count'}>{unread}</span>}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+        <div className="chat-list wide-only">{talking.map(row)}</div>
+        {/* Phones list new matches as rows too, as the app does; wider screens give them the rail. */}
+        <div className="chat-list phone-only">{shown.map(row)}</div>
         </>
       )}
     </div>

@@ -162,7 +162,7 @@ function NameStep({ role, data, next, frame }: StepProps) {
     footer: <NextButton disabled={!name.trim()} onClick={() => next({ name, instagramUsername: ig })} />,
     children: (
       <>
-        <input className="input" placeholder="Enter" aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus
+        <input className="input ob__big" placeholder="Enter" aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus
           onKeyDown={(e) => e.key === 'Enter' && name.trim() && next({ name, instagramUsername: ig })} />
         {role === 'Influencer' && (
           <div className="stack">
@@ -243,7 +243,7 @@ function Step({ step, ...props }: StepProps & { step: string }) {
         footer: <NextButton disabled={!check.ok} onClick={() => next({ dob })} />,
         children: (
           <>
-            <input className="input" placeholder="DD/MM/YYYY" inputMode="numeric" maxLength={10} aria-label="Date of birth" autoFocus
+            <input className="input ob__big" placeholder="DD/MM/YYYY" inputMode="numeric" maxLength={10} aria-label="Date of birth" autoFocus
               value={dob} onChange={(e) => setDob((prev) => formatDob(e.target.value, prev))} />
             {!check.ok && check.error && <p className="danger-text small">{check.error}</p>}
           </>

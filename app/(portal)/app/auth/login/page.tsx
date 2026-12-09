@@ -35,15 +35,15 @@ function Panel({ title, subtitle, onBack, children }: {
   title: string; subtitle?: React.ReactNode; onBack?: () => void; children: React.ReactNode;
 }) {
   return (
-    <main className="auth">
+    <main className={onBack ? 'auth auth--form' : 'auth auth--landing'}>
       <div className="auth__panel">
         {onBack ? (
-          <button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
+          <button className="icon-btn auth__back" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
         ) : (
-          <MatchrLogo size={48} />
+          <span className="auth__logo"><MatchrLogo size={48} /></span>
         )}
         <h1 className="auth__title">{title}</h1>
-        {subtitle && <p className="muted">{subtitle}</p>}
+        {subtitle && <p className="muted auth__sub">{subtitle}</p>}
         {children}
       </div>
     </main>
@@ -189,11 +189,13 @@ function OtpForm({ email, purpose, onBack, onVerified }: {
     >
       <form className="stack" onSubmit={submit} noValidate>
         {error && <div className="alert" role="alert">{error}</div>}
+        <span className="otp-mail phone-only" aria-hidden="true"><Icon name="mail" size={34} width={1.8} /></span>
         <input
           className="input otp-input" inputMode="numeric" autoComplete="one-time-code" aria-label="Code"
           placeholder={'0'.repeat(OTP_LENGTH)} maxLength={OTP_LENGTH} autoFocus
           value={otp} onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH))}
         />
+        <span className="otp-dots phone-only" aria-hidden="true">{Array.from({ length: OTP_LENGTH }, (_, i) => <span key={i} data-on={i < otp.length} />)}</span>
         <Submit loading={loading} label={isRecovery ? 'Continue' : 'Verify Email'} />
         <button type="button" className="btn btn--ghost" onClick={resend} disabled={countdown > 0 || resending}>
           {resending ? <Spinner small /> : countdown > 0 ? `Resend in ${countdown}s` : 'Resend code'}
@@ -294,9 +296,10 @@ function AuthPage({ mode, onSwitchMode }: { mode: 'login' | 'signup'; onSwitchMo
       <button className="btn btn--light btn--block" disabled={pending !== null} onClick={() => onSwitchMode(isLogin ? 'email_login' : 'email_signup')}>
         I&apos;ll use email instead
       </button>
+      <p className="auth__or phone-only">Or</p>
       <div className="auth__social">
         <button className="icon-btn" aria-label="Continue with LinkedIn" disabled={pending !== null} onClick={() => runSignIn('LinkedIn', signInWithLinkedIn)}>
-          {pending === 'LinkedIn' ? <Spinner small /> : <b>in</b>}
+          {pending === 'LinkedIn' ? <Spinner small /> : <><b className="wide-only">in</b><i className="fa-brand phone-only">{'\uf08c'}</i></>}
         </button>
         <button className="icon-btn" aria-label="Continue with Apple" disabled={pending !== null} onClick={() => runSignIn('Apple', signInWithApple)}>
           {pending === 'Apple' ? <Spinner small /> : (
@@ -306,7 +309,7 @@ function AuthPage({ mode, onSwitchMode }: { mode: 'login' | 'signup'; onSwitchMo
           )}
         </button>
       </div>
-      <p className="muted" style={{ textAlign: 'center' }}>
+      <p className="muted auth__switch" style={{ textAlign: 'center' }}>
         {isLogin ? "Don't have an account? " : 'Already have an account? '}
         <button className="btn btn--ghost btn--sm accent" style={{ padding: 0, minHeight: 0 }} onClick={() => onSwitchMode(isLogin ? 'signup' : 'login')}>
           {isLogin ? 'Sign up' : 'Login'}

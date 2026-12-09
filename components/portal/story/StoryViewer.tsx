@@ -120,7 +120,7 @@ export function StoryViewer({ groups, startIndex, onClose }: { groups: StoryGrou
   const music = layout.music;
 
   return (
-    <div className="overlay" style={{ background: 'rgba(0,0,0,0.92)' }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay story-overlay" style={{ background: 'rgba(0,0,0,0.92)' }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="story-stage" role="dialog" aria-label={`${group.name}'s story`}>
         <div className="story-stage__bars" aria-hidden="true">
           {group.items.map((it, n) => <span key={it.id}><i style={{ width: `${n < i ? 100 : n === i ? progress * 100 : 0}%` }} /></span>)}

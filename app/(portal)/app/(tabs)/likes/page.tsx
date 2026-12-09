@@ -8,7 +8,8 @@ import Link from 'next/link';
 import { getLikesReceived, getMatches } from '@/lib/matchr/api';
 import { useAuth } from '@/lib/matchr/auth';
 import { categoryLabel } from '@/lib/matchr/options';
-import { EmptyState } from '@/components/portal/ui';
+import { EmptyState, Spinner } from '@/components/portal/ui';
+import { showAlert } from '@/components/portal/dialogs';
 import { Icon, MatchrLogo, NavIcon, Verified } from '@/components/portal/icons';
 import { NotificationBell } from '@/components/portal/NotificationBell';
 
@@ -109,19 +110,30 @@ export default function LikesPage() {
         <NotificationBell />
       </div>
       <div className="likes-head">
-        <h1>Likes</h1>
+        {/* Phones: the app's big title with the bell beside it. */}
+        <div className="likes-head__row"><h1>Likes</h1><span className="phone-only"><NotificationBell /></span></div>
         <p className="likes-head__sub">Your matches, and who liked you</p>
       </div>
       {matches.length > 0 && (
         <p className="likes-count"><NavIcon name="match" size={14} /><b>{matches.length}</b>{matches.length === 1 ? 'match' : 'matches'}</p>
       )}
       {error ? <EmptyState icon="cloudOff" tone="muted" title="Couldn't load your likes" body="Check your connection and try again." action={<button className="btn btn--outline" onClick={() => load().catch(() => {})}>Try again</button>} /> : !items ? (
-        <div className="likes-grid" aria-busy="true" aria-label="Loading likes">{[0, 1, 2, 3].map((i) => <div key={i} className="like-card like-card--skeleton" />)}</div>
+        <>
+          <div className="likes-grid wide-only" aria-busy="true" aria-label="Loading likes">{[0, 1, 2, 3].map((i) => <div key={i} className="like-card like-card--skeleton" />)}</div>
+          <div className="likes-loading phone-only" role="status"><Spinner /><p>Loading your likes...</p></div>
+        </>
       ) : items.length === 0 ? (
         <EmptyState icon="heart" title="No likes yet" body={`${isBrand ? 'Creators' : 'Brands'} who like you and your matches show up here.`}
           action={<Link href="/app/match" className="btn btn--outline">Keep swiping</Link>} />
       ) : (
         <>
+          {/* Phones: the app's premium banner over the grid (mymatcher LikesScreen). */}
+          <div className="likes-banner phone-only">
+            <span className="likes-banner__heart"><NavIcon name="heart" size={24} /></span>
+            <h2>View your likes</h2>
+            <p>Activate Matchr Premium and see the people whose likes you already have.</p>
+            <button className="likes-banner__cta" onClick={() => showAlert('Matchr Premium', "Premium isn't available yet. Keep swiping: like them back on Match and you'll match.")}>Activate Premium</button>
+          </div>
           {hiddenLikes.length > 0 && filter !== 'matches' && (
             // The faces stay blurred; the stack only says how many are waiting.
             <div className="likes-hero">

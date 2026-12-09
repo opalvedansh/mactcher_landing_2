@@ -4,6 +4,7 @@
 // in Providers, opened from anywhere with showAlert().
 import { useEffect, useState } from 'react';
 import { Modal } from './ui';
+import { Icon } from './icons';
 
 export type AlertButton = { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void | Promise<void> };
 type Alert = { title: string; message?: string; buttons: AlertButton[] };
@@ -22,24 +23,25 @@ export function DialogHost() {
   }, []);
   if (!alert) return null;
   const close = () => setAlert(null);
+  // Close first: a handler may open the next dialog.
+  const press = (b: AlertButton) => { close(); b.onPress?.(); };
+  const cancel = alert.buttons.find((b) => b.style === 'cancel');
+  const actions = alert.buttons.filter((b) => b !== cancel);
+  // Laid out as the app's ActionSheet: one grouped card of actions, Cancel on its own.
   return (
     <Modal title={alert.title} onClose={close}>
-      {alert.message && <p className="muted" style={{ marginBottom: 12 }}>{alert.message}</p>}
-      <div className="menu">
-        {alert.buttons.map((b) => (
-          <button
-            key={b.text}
-            className={b.style === 'destructive' ? 'danger-text' : b.style === 'cancel' ? 'muted' : undefined}
-            onClick={() => {
-              // Close first: a handler may open the next dialog.
-              close();
-              b.onPress?.();
-            }}
-          >
-            {b.text}
-          </button>
-        ))}
-      </div>
+      {alert.message && <p className="action-sheet__message">{alert.message}</p>}
+      {actions.length > 0 && (
+        <div className="action-sheet__group">
+          {actions.map((b) => (
+            <button key={b.text} className={b.style === 'destructive' ? 'action-sheet__row action-sheet__row--danger' : 'action-sheet__row'} onClick={() => press(b)}>
+              <span className="grow">{b.text}</span>
+              {b.style !== 'destructive' && <Icon name="next" size={16} />}
+            </button>
+          ))}
+        </div>
+      )}
+      {cancel && <button className="action-sheet__cancel" onClick={() => press(cancel)}>{cancel.text}</button>}
     </Modal>
   );
 }

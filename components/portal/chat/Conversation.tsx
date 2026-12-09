@@ -89,6 +89,7 @@ export function Conversation({ match, myId, isBrand }: { match: MatchRecord; myI
   const [menu, setMenu] = useState<null | 'main' | 'mute' | 'rate'>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // Stay pinned to the newest message unless the person scrolled up to read.
   const nearBottom = useRef(true);
@@ -179,14 +180,19 @@ export function Conversation({ match, myId, isBrand }: { match: MatchRecord; myI
     <div className="chat">
       <header className="chat__head">
         <button className="icon-btn" onClick={() => router.push('/app/messages')} aria-label="Back to chats"><Icon name="back" /></button>
-        <Link href={profileHref} className="row grow" style={{ minWidth: 0 }}>
-          <Avatar src={other.avatar} name={other.name} size={40} />
-          <div className="grow">
-            <b className="ellipsis" style={{ display: 'block' }}>{other.name}{other.verified && <Verified size={14} />}</b>
-            {status && <span className={chat.otherTyping ? 'typing' : 'small muted'}>{status}</span>}
+        <Link href={profileHref} className="row grow chat__who" style={{ minWidth: 0 }}>
+          <span className="chat__pic">
+            <Avatar src={other.avatar} name={other.name} size={40} />
+            {chat.presence?.online && <span className="chat__online" aria-hidden="true" />}
+          </span>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <b className="chat__name"><span className="ellipsis">{other.name}</span>{other.verified && <Verified size={14} />}</b>
+            {status && <span className={chat.otherTyping ? 'typing chat__status' : 'small muted chat__status'}>{status}</span>}
           </div>
         </Link>
         {muted && <span aria-label="Muted" className="muted"><Icon name="bellOff" size={16} /></span>}
+        {/* The app puts Rate in the header for creators. */}
+        {!isBrand && <button className="icon-btn phone-only" onClick={() => setMenu('rate')} aria-label={`Rate ${other.name}`}><Icon name="star" size={21} width={1.8} /></button>}
         <button className="icon-btn" onClick={() => setMenu('main')} aria-label="Chat options"><Icon name="more" width={3} /></button>
       </header>
 
@@ -223,7 +229,7 @@ export function Conversation({ match, myId, isBrand }: { match: MatchRecord; myI
                   {showDay && <div className="day-sep"><span>{day}</span></div>}
                   {m.id === chat.firstUnreadId && <div className="unread-sep"><span>Unread messages</span></div>}
                   <MessageBubble
-                    m={m} mine={m.sender_id === myId}
+                    m={m} mine={m.sender_id === myId} avatar={other.avatar} name={other.name}
                     joinTop={!showDay && m.id !== chat.firstUnreadId && runs(prev, m)}
                     joinBottom={!!next && next.id !== chat.firstUnreadId && dayLabel(next.created_at) === day && runs(m, next)}
                     send={chat.sendStates[m.client_msg_id ?? m.id.replace(/^temp-/, '')]}
@@ -259,6 +265,12 @@ export function Conversation({ match, myId, isBrand }: { match: MatchRecord; myI
               </div>
             ) : (
               <div className="composer">
+                <input ref={cameraRef} type="file" hidden accept="image/*" capture="environment"
+                  onChange={(e) => {
+                    const files = [...(e.target.files ?? [])].map(toLocalFile);
+                    e.target.value = '';
+                    if (files.length) sendFiles(files, '');
+                  }} />
                 <input ref={fileRef} type="file" hidden multiple
                   accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
                   onChange={(e) => {
@@ -267,9 +279,10 @@ export function Conversation({ match, myId, isBrand }: { match: MatchRecord; myI
                     if (files.length) sendFiles(files, text.trim() && !editing ? text.trim() : '');
                     if (files.length && !editing) setText('');
                   }} />
-                {!editing && <button className="icon-btn" onClick={() => fileRef.current?.click()} aria-label="Attach a file"><Icon name="clip" /></button>}
+                {!editing && <button className="icon-btn composer__add" onClick={() => fileRef.current?.click()} aria-label="Attach a file"><span className="wide-only"><Icon name="clip" /></span><span className="phone-only"><Icon name="plus" size={28} width={2} /></span></button>}
+                <div className="composer__box">
                 <textarea
-                  ref={inputRef} rows={1} placeholder="Message…" aria-label="Message" value={text} maxLength={2000}
+                  ref={inputRef} rows={1} placeholder={`Message ${other.name}`} aria-label="Message" value={text} maxLength={2000}
                   onChange={(e) => { setText(e.target.value); chat.notifyTyping(!!e.target.value); }}
                   onKeyDown={(e) => {
                     // Enter sends; Shift+Enter is a new line.
@@ -279,10 +292,14 @@ export function Conversation({ match, myId, isBrand }: { match: MatchRecord; myI
                     }
                   }}
                 />
+                {!text && !editing && <button className="composer__camera phone-only" onClick={() => cameraRef.current?.click()} aria-label="Take a photo"><Icon name="camera" size={22} width={1.8} /></button>}
+                </div>
                 {text.trim() || editing ? (
-                  <button className="icon-btn" style={{ background: 'var(--accent)' }} onClick={submit} aria-label={editing ? 'Save edit' : 'Send'}><Icon name="send" size={18} /></button>
+                  <button className="icon-btn composer__send" onClick={submit} aria-label={editing ? 'Save edit' : 'Send'}>
+                    <span className="wide-only"><Icon name="send" size={18} /></span><span className="phone-only"><Icon name={editing ? 'check' : 'arrowUp'} size={22} width={2.6} /></span>
+                  </button>
                 ) : (
-                  <button className="icon-btn" onClick={voice.start} aria-label="Record a voice message"><Icon name="mic" /></button>
+                  <button className="icon-btn composer__mic" onClick={voice.start} aria-label="Record a voice message"><Icon name="mic" /></button>
                 )}
               </div>
             )}
@@ -293,11 +310,11 @@ export function Conversation({ match, myId, isBrand }: { match: MatchRecord; myI
       {a && (
         <Modal title="Message" onClose={() => setActing(null)}>
           {!a.deleted_at && !a.id.startsWith('temp-') && (
-            <div className="row wrap" style={{ marginBottom: 8 }}>
+            <div className="reactions-row">
               {QUICK_REACTIONS.map((e) => {
                 const mineReaction = a.reactions?.find((r) => r.user_id === myId)?.emoji;
                 return (
-                  <button key={e} className="chip" aria-pressed={mineReaction === e} style={{ fontSize: 20 }}
+                  <button key={e} className="reactions-row__btn" aria-pressed={mineReaction === e}
                     onClick={() => { chat.react(a, mineReaction === e ? null : e); setActing(null); }}>{e}</button>
                 );
               })}

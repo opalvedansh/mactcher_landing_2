@@ -20,7 +20,8 @@ import { Icon, Verified } from '../icons';
 const fmtCount = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 
-export function PostCard({ post: initial, onGone, toast }: { post: Post; onGone?: (id: string) => void; toast?: (t: string) => void }) {
+// `detail`: the single-post page (mymatcher app/p/[id].tsx), with the actions under the photo.
+export function PostCard({ post: initial, onGone, toast, detail }: { post: Post; onGone?: (id: string) => void; toast?: (t: string) => void; detail?: boolean }) {
   const { user } = useAuth();
   const [post, setPost] = useState(initial);
   const [comments, setComments] = useState(false);
@@ -64,7 +65,7 @@ export function PostCard({ post: initial, onGone, toast }: { post: Post; onGone?
   // Laid out like the app's feed card (mymatcher home.tsx HomePostCard): the
   // author over a dark fade at the top, actions on a frosted bar at the bottom.
   return (
-    <article className="post">
+    <article className={detail ? 'post post--detail' : 'post'}>
       <div className="post__media">
         <img className="post__img" src={post.image_url} alt={post.caption || `${author}'s post`} onDoubleClick={() => !post.liked_by_me && toggleLike()} />
         <div className="post__head">
@@ -77,6 +78,9 @@ export function PostCard({ post: initial, onGone, toast }: { post: Post; onGone?
           </Link>
           <button className="post__more" onClick={menu} aria-label={mine ? 'Post options' : 'Report or block'}><Icon name="more" width={3} /></button>
         </div>
+        {/* The brand feed's caption sits on the photo; CSS shows one of the two captions. */}
+        <span className="post__fade" aria-hidden="true" />
+        {post.caption && <p className="post__on-photo" aria-hidden="true">{post.caption}</p>}
         <div className="post__bar">
           <button onClick={toggleLike} aria-pressed={!!post.liked_by_me} aria-label={post.liked_by_me ? 'Unlike' : 'Like'}>
             <span key={String(!!post.liked_by_me)} className={post.liked_by_me ? 'post__heart post__heart--on' : 'post__heart'}><Icon name="heart" size={24} filled={!!post.liked_by_me} /></span>
@@ -91,6 +95,11 @@ export function PostCard({ post: initial, onGone, toast }: { post: Post; onGone?
         </div>
       </div>
       {post.caption && <p className="post__caption"><b>{author}</b> {post.caption}</p>}
+      {detail && (
+        <button className="post__comments-cta" onClick={() => setComments(true)}>
+          {post.comments_count ? `View all ${fmtCount(post.comments_count)} comments` : 'Add a comment'}
+        </button>
+      )}
       {comments && (
         <CommentsModal postId={post.id} postAuthorId={post.user_id} onClose={() => setComments(false)}
           onCountChange={(d) => setPost((p) => ({ ...p, comments_count: Math.max(0, (p.comments_count ?? 0) + d) }))} />

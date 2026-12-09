@@ -13,8 +13,11 @@ import { NotificationBell } from '@/components/portal/NotificationBell';
 import { Avatar, EmptyState, Spinner, useToast } from '@/components/portal/ui';
 import { Icon } from '@/components/portal/icons';
 import { showAlert } from '@/components/portal/dialogs';
+import { useAuth } from '@/lib/matchr/auth';
 
 export default function HomePage() {
+  // Brands get the app's brand feed (mymatcher app/(brand-tabs)/home.tsx), with the caption on the photo.
+  const isBrand = useAuth().onboardingData?.role === 'Brand';
   const router = useRouter();
   const storyParam = useSearchParams().get('story');
   const [stories, setStories] = useState<StoryGroup[]>([]);
@@ -89,7 +92,7 @@ export default function HomePage() {
   ]);
 
   return (
-    <div className="page page--home">
+    <div className={isBrand ? 'page page--home home--brand' : 'page page--home'}>
       {/* The app's home has no title bar; on phones the stories row comes first. */}
       <div className="page__head home-head">
         <h1 className="page__title">Home</h1>

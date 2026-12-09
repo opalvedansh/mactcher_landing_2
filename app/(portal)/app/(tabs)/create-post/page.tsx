@@ -20,7 +20,8 @@ const MAX_CAPTION = 500;
 export default function CreatePostPage() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
-  const [aspect, setAspect] = useState(0);
+  // 4:5 first, as in the app.
+  const [aspect, setAspect] = useState(1);
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [posting, setPosting] = useState(false);
@@ -35,8 +36,8 @@ export default function CreatePostPage() {
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [file, aspect]);
 
-  const pick = async () => {
-    const f = await pickFile(IMAGE_ACCEPT);
+  const pick = async (capture?: 'environment') => {
+    const f = await pickFile(IMAGE_ACCEPT, capture);
     if (f) setFile(f);
   };
 
@@ -54,33 +55,48 @@ export default function CreatePostPage() {
     }
   };
 
+  const ratio = String(ASPECTS[aspect].ratio);
+  const canPost = !!preview && !posting;
+  // Laid out as the app's New post screen (mymatcher app/create-post.tsx).
   return (
-    <div className="page">
-      <div className="page__head">
-        <button className="icon-btn" onClick={() => router.back()} aria-label="Back"><Icon name="back" /></button>
-        <h1 className="page__title grow">New post</h1>
-        <button className="btn btn--primary" disabled={!preview || posting} onClick={share}>{posting ? <Spinner small /> : 'Share'}</button>
+    <div className="page page--create">
+      <div className="create-head">
+        <button className="create-head__back" onClick={() => router.back()} aria-label="Back"><Icon name="back" size={22} /></button>
+        <h1>New post</h1>
+        <button className="create-head__share" disabled={!canPost} onClick={share}>
+          {posting ? <><Spinner small /> Posting</> : 'Share'}
+        </button>
       </div>
-      <div className="stack">
+      <div className="create">
+        <div className="create__aspects" role="group" aria-label="Crop">
+          {ASPECTS.map((a, i) => (
+            <button key={a.label} className="create__aspect" aria-pressed={aspect === i} onClick={() => setAspect(i)}>{a.label}</button>
+          ))}
+        </div>
         {preview ? (
-          <>
-            <img src={preview} alt="Preview" style={{ width: '100%', borderRadius: 16, aspectRatio: String(ASPECTS[aspect].ratio), objectFit: 'cover' }} />
-            <div className="row wrap">
-              {ASPECTS.map((a, i) => (
-                <button key={a.label} className="chip" aria-pressed={aspect === i} onClick={() => setAspect(i)}>{a.label}</button>
-              ))}
-              <button className="btn btn--ghost btn--sm" onClick={pick}>Change photo</button>
-            </div>
-          </>
+          <div className="create__preview" style={{ aspectRatio: ratio }}>
+            <img src={preview} alt="Preview" />
+            <button className="create__clear" onClick={() => { setFile(null); setPreview(null); }} aria-label="Remove photo"><Icon name="close" size={18} width={2.4} /></button>
+            <button className="create__replace" onClick={() => pick()}>Replace photo</button>
+          </div>
         ) : (
-          <button className="photo-slot" style={{ aspectRatio: '1', width: '100%' }} onClick={pick}>
-            <span className="stack" style={{ alignItems: 'center' }}><Icon name="image" size={36} width={1.6} />Choose a photo</span>
-          </button>
+          // The whole area picks a photo; the two buttons are there for keyboards and the camera.
+          <div className="create__picker" style={{ aspectRatio: ratio }} onClick={() => pick()}>
+            <span className="create__ring"><Icon name="image" size={28} width={1.8} /></span>
+            <b>Add a photo</b>
+            <span className="create__picker-sub">Tap anywhere to choose from your library</span>
+            <span className="create__picker-btns">
+              <button className="create__btn create__btn--primary" onClick={(e) => { e.stopPropagation(); pick(); }}><Icon name="image" size={16} /> Gallery</button>
+              <button className="create__btn" onClick={(e) => { e.stopPropagation(); pick('environment'); }}><Icon name="camera" size={16} /> Camera</button>
+            </span>
+          </div>
         )}
-        <label className="field"><span>Caption</span>
-          <textarea className="textarea" placeholder="Say what this is, and who it was for." maxLength={MAX_CAPTION} value={caption} onChange={(e) => setCaption(e.target.value)} />
+        <label className="create__caption">
+          <span>Caption</span>
+          <textarea placeholder="Say what this is, and who it was for." maxLength={MAX_CAPTION} value={caption} onChange={(e) => setCaption(e.target.value)} />
+          <span className="create__count">{caption.length}/{MAX_CAPTION}</span>
         </label>
-        <p className="small muted" style={{ textAlign: 'right' }}>{caption.length}/{MAX_CAPTION}</p>
+        <p className="create__info"><Icon name="info" size={15} /> Your post appears in the feed and on your profile.</p>
       </div>
     </div>
   );

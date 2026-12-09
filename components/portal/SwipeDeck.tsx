@@ -3,24 +3,27 @@
 // Web version of mymatcher src/features/swipe/SwipeDeck.tsx: drag the top
 // card past the threshold (or fling it), or use the buttons / arrow keys.
 // Tapping the card or swiping it up opens the profile.
-import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
-import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
+import { useEffect, useLayoutEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { animate, motion, useMotionValue, useTransform, type MotionValue, type PanInfo } from 'framer-motion';
 import type { SwipeDir } from '@/lib/matchr/useSwipeQueue';
 import { Icon, NavIcon } from './icons';
 
 const DISTANCE = 120;
 const VELOCITY = 600;
 
-function TopCard({ children, onSwipe, flingRef, onOpen, label }: {
+function TopCard({ x, nope, children, onSwipe, flingRef, onOpen, label }: {
+  x: MotionValue<number>;
+  nope: string;
   children: ReactNode;
   onSwipe: (dir: SwipeDir) => void;
   flingRef: MutableRefObject<((dir: SwipeDir) => void) | null>;
   onOpen: () => void;
   label: string;
 }) {
-  const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const rotate = useTransform(x, [-320, 320], [-14, 14]);
+  // x is shared with the deck so the card behind can grow; a new top card starts centred.
+  useLayoutEffect(() => { x.set(0); }, [x]);
+  const rotate = useTransform(x, [-200, 200], [-15, 15]);
   const likeOpacity = useTransform(x, [20, DISTANCE], [0, 1]);
   const nopeOpacity = useTransform(x, [-DISTANCE, -20], [1, 0]);
   const gone = useRef(false);
@@ -55,12 +58,15 @@ function TopCard({ children, onSwipe, flingRef, onOpen, label }: {
     >
       {children}
       <motion.div className="stamp stamp--like" style={{ opacity: likeOpacity }}>LIKE</motion.div>
-      <motion.div className="stamp stamp--nope" style={{ opacity: nopeOpacity }}>NOPE</motion.div>
+      <motion.div className="stamp stamp--nope" style={{ opacity: nopeOpacity }}>{nope}</motion.div>
     </motion.div>
   );
 }
 
-export function SwipeDeck<T>({ items, keyOf, labelOf, renderCard, onSwipe, onOpen }: {
+// `brand`: the brand's deck of creators, which the app draws with smaller
+// buttons and green/red stamps.
+export function SwipeDeck<T>({ items, keyOf, labelOf, renderCard, onSwipe, onOpen, brand }: {
+  brand?: boolean;
   items: T[];
   keyOf: (item: T) => string;
   labelOf: (item: T) => string;
@@ -70,6 +76,10 @@ export function SwipeDeck<T>({ items, keyOf, labelOf, renderCard, onSwipe, onOpe
 }) {
   const flingRef = useRef<((dir: SwipeDir) => void) | null>(null);
   const [top, next] = items;
+  const x = useMotionValue(0);
+  // As in the app: the next card waits a little smaller and lower, and grows as the top one leaves.
+  const backScale = useTransform(x, [-200, 0, 200], [1, 0.97, 1]);
+  const backY = useTransform(x, [-200, 0, 200], [0, 6, 0]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -86,9 +96,9 @@ export function SwipeDeck<T>({ items, keyOf, labelOf, renderCard, onSwipe, onOpe
   if (!top) return null;
   return (
     <>
-      <div className="deck">
-        {next && <div className="swipe-card" style={{ transform: 'scale(0.95)', zIndex: 1 }} aria-hidden="true">{renderCard(next)}</div>}
-        <TopCard key={keyOf(top)} flingRef={flingRef} label={labelOf(top)} onOpen={() => onOpen(top)} onSwipe={(dir) => onSwipe(top, dir)}>
+      <div className={brand ? 'deck deck--brand' : 'deck'}>
+        {next && <motion.div className="swipe-card" style={{ scale: backScale, y: backY, zIndex: 1 }} aria-hidden="true">{renderCard(next)}</motion.div>}
+        <TopCard key={keyOf(top)} x={x} nope={brand ? 'NOPE' : 'PASS'} flingRef={flingRef} label={labelOf(top)} onOpen={() => onOpen(top)} onSwipe={(dir) => onSwipe(top, dir)}>
           {renderCard(top)}
         </TopCard>
         {/* On the card's bottom edge, as in the app; they stay put while a card flies off. */}

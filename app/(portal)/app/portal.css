@@ -157,37 +157,65 @@ p { margin: 0; }
 .m-header { display: none; }
 .deck-hint { text-align: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
 
-/* Phones: a white tab bar docked to the bottom edge, rounded on top. */
+/* Render-both helpers: one node for phones, one for wider screens. */
+@media (min-width: 768px) { .phone-only { display: none !important; } }
+@media (max-width: 767px) { .wide-only { display: none !important; } }
+
+/* Phones: the app's frame (mymatcher src/theme/tabBar.ts). System font, #121212,
+   and a white pill tab bar floating over the content. */
 @media (max-width: 767px) {
-  :root { --tab-h: 72px; }
+  :root {
+    --tab-h: 60px; --tab-gap: max(calc(env(safe-area-inset-bottom) - 8px), 12px);
+    --bg: #121212; --brand-orange: #f05a28;
+  }
+  body {
+    --font-body: -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Segoe UI", sans-serif;
+    --font-display: var(--font-body);
+  }
   .nav {
-    inset: auto 0 0 0; width: auto; height: calc(var(--tab-h) + env(safe-area-inset-bottom));
-    padding: 0 8px env(safe-area-inset-bottom); flex-direction: row; justify-content: space-around; align-items: center; gap: 0;
-    border: 0; border-radius: 24px 24px 0 0; background: #fff; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.25);
+    inset: auto 16px var(--tab-gap) 16px; width: auto; height: var(--tab-h);
+    padding: 0 8px; flex-direction: row; justify-content: space-around; align-items: center; gap: 0;
+    border: 0; border-radius: 30px; background: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   }
   .nav__brand, .nav__label, .nav__spacer, .nav__extra { display: none; }
-  .nav__link { flex: 1; justify-content: center; padding: 12px 0; color: #555; }
-  .nav__link svg { width: 28px; height: 28px; }
-  .nav__link:hover { background: transparent; color: #444; }
-  .nav__link[aria-current="page"] { background: transparent; color: var(--accent); }
-  .main { margin-left: 0; padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom)); }
+  .nav__link { flex: 1; justify-content: center; height: 100%; padding: 0; color: #666; }
+  .nav__link svg { width: 24px; height: 24px; }
+  .nav__link[href="/app/likes"] svg { width: 26px; height: 26px; }
+  .nav__link:hover { background: transparent; color: #666; }
+  .nav__link[aria-current="page"], .nav__link[aria-current="page"]:hover { background: transparent; color: #ff6b2b; }
+  .nav__link:focus-visible { outline-offset: -6px; }
+  /* Lists scroll behind the pill: the app's tabBarClearance(100). */
+  .main { margin-left: 0; padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  /* Stack screens (notifications, a post, someone's profile, new post) sit over the tabs. */
+  .shell--bare .nav { display: none; }
+  .shell--bare .main { padding-bottom: env(safe-area-inset-bottom); }
+  /* The app's bell: a bare filled icon with a small ringed badge. */
+  .bell { width: 28px; height: 28px; background: none; }
+  .bell svg { width: 24px; height: 24px; fill: currentColor; }
+  .bell .badge {
+    top: -4px !important; right: -6px !important; min-width: 18px; height: 18px; padding: 0 4px;
+    border: 2px solid var(--bg); border-radius: 9px; font-size: 10px; line-height: 12px;
+  }
   .page { padding: 16px 16px 32px; }
   .page__title { font-size: 24px; }
 
   /* Match: header, title, then the card fills the rest down to the tab bar. */
-  .page--deck {
-    display: flex; flex-direction: column; max-width: none; padding: 0;
-    height: calc(100dvh - var(--tab-h) - env(safe-area-inset-bottom));
-  }
+  .page--deck { display: flex; flex-direction: column; max-width: none; padding: 0; height: 100dvh; }
   .m-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 20px 10px; }
   .m-header__logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-display), sans-serif; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
   .deck-title { padding: 0 20px; margin-bottom: 12px; }
   .deck-title h1 { font-size: 22px; font-weight: 700; }
   .deck-title p { font-size: 13px; color: #9a9a9a; }
-  .page--deck .deck { flex: 1; min-height: 0; width: auto; aspect-ratio: auto; margin: 0 16px 34px; }
+  /* Fills down to the pill, 12px above it, as the app's stack area does. */
+  .page--deck .deck { flex: 1; min-height: 0; width: auto; aspect-ratio: auto; margin: 0 16px calc(var(--tab-h) + var(--tab-gap) + 12px); }
   .deck-hint { display: none; }
+  .main:has(.page--deck) { padding-bottom: 0; }
   .home-head { display: none; }
   .page--home { padding-top: 12px; }
+}
+@keyframes push-in { from { transform: translateX(100%); } }
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .shell--bare .main > * { animation: push-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
 }
 
 /* ─── Overlays ───────────────────────────────────────────────── */
@@ -204,10 +232,87 @@ p { margin: 0; }
 .sheet__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .sheet__title { font-size: 18px; font-weight: 800; }
 .menu { display: flex; flex-direction: column; }
+/* Option lists in sheets, grouped like the app's SheetGroup. */
+.menu { border-radius: 16px; background: #1c1c1c; overflow: hidden; }
 .menu button {
-  text-align: left; padding: 14px 4px; border: 0; background: none; cursor: pointer; border-bottom: 1px solid var(--border);
+  min-height: 54px; padding: 0 14px; text-align: left; border: 0; background: none; cursor: pointer;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.08); font-size: 16px; font-weight: 500;
 }
 .menu button:last-child { border-bottom: 0; }
+.menu button:hover { background: rgba(255, 255, 255, 0.05); }
+.menu .danger-text { color: #ff5a4f; }
+/* The message sheet's quick reactions (mymatcher MessageActions). */
+.reactions-row { display: flex; justify-content: space-between; margin-bottom: 12px; padding: 6px 8px; border-radius: 28px; background: #1c1c1c; }
+.reactions-row__btn { display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; font-size: 26px; line-height: 1; cursor: pointer; }
+.reactions-row__btn[aria-pressed="true"] { background: rgba(255, 107, 43, 0.25); }
+/* showAlert, as the app's ActionSheet (mymatcher src/components/ActionSheet.tsx). */
+.action-sheet__message { margin: -6px 0 18px; font-size: 13px; line-height: 19px; color: #9a9a9a; }
+.action-sheet__group { border-radius: 16px; background: #1c1c1c; overflow: hidden; }
+.action-sheet__row, .action-sheet__cancel {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 14px;
+  border: 0; background: none; color: #fff; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.action-sheet__row + .action-sheet__row { border-top: 0.5px solid rgba(255, 255, 255, 0.08); }
+.action-sheet__row svg { color: #666; }
+.action-sheet__row--danger { color: #ff5a4f; }
+.action-sheet__row:hover, .action-sheet__cancel:hover { background: rgba(255, 255, 255, 0.05); }
+.action-sheet__row:active, .action-sheet__cancel:active { background: rgba(255, 255, 255, 0.09); }
+.action-sheet__cancel { justify-content: center; min-height: 52px; margin-top: 10px; border-radius: 16px; background: #1c1c1c; font-weight: 600; }
+
+/* Phones: every dialog is a bottom sheet with a grabber (mymatcher features/chat/Sheet.tsx). */
+@keyframes sheet-up { from { opacity: 0; transform: translateY(48px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@media (max-width: 767px) {
+  .overlay:not(.boom) { place-items: end stretch; padding: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: none; }
+  .sheet, .sheet--wide {
+    max-width: none; max-height: 88dvh; padding: 10px 20px calc(28px + env(safe-area-inset-bottom));
+    border: 0; border-top: 0.5px solid rgba(255, 255, 255, 0.08); border-radius: 24px 24px 0 0; background: #141414;
+  }
+  .sheet::before { content: ''; display: block; width: 36px; height: 4px; margin: 0 auto 18px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); }
+  .sheet__title { font-family: var(--font-body), sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+  .sheet__head .icon-btn { width: 34px; height: 34px; background: #1f1f1f; color: #ddd; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .overlay:not(.boom) { animation: fade-in 0.2s ease-out; }
+  .sheet { animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.05); }
+}
+
+/* It's a match (mymatcher MatchBoomModal), full screen at every width. */
+.boom { overflow: hidden; padding: 0; background: #ff6b2b; backdrop-filter: none; color: #fff; text-align: center; }
+.boom__ring {
+  position: absolute; left: 50%; top: 50%; border: 60px solid #fff; border-radius: 50%; pointer-events: none;
+  width: calc(max(100vw, 100dvh) * 1.5 / 6 * (var(--i) + 1)); aspect-ratio: 1; transform: translate(-50%, -50%);
+  opacity: calc(0.15 - var(--i) * 0.02);
+}
+.boom__content { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-bottom: 60px; }
+.boom__sub { margin-bottom: -5px; font-size: 22px; font-weight: 800; }
+.boom__title { margin-bottom: 40px; font-family: var(--font-body), sans-serif; font-size: 68px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 4px 10px rgba(0, 0, 0, 0.2); }
+.boom__faces { display: flex; }
+.boom__face {
+  display: grid; place-items: center; width: 130px; height: 130px; border-radius: 50%; border: 4px solid #fff; overflow: hidden;
+  background: #2a2a2a; box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
+}
+.boom__face:first-child { margin-right: -25px; }
+.boom__face img { width: 100%; height: 100%; object-fit: cover; }
+.boom__initial { font-size: 48px; font-weight: 800; }
+.boom__actions {
+  position: absolute; left: 0; right: 0; bottom: calc(50px + env(safe-area-inset-bottom)); z-index: 1;
+  display: flex; flex-direction: column; align-items: center; padding: 0 40px;
+}
+.boom__intro {
+  width: 100%; max-width: 440px; margin-bottom: 20px; padding: 18px; border: 0; border-radius: 30px; background: #fff;
+  color: #888; font-size: 16px; font-weight: 600; box-shadow: 0 5px 10px rgba(0, 0, 0, 0.15); cursor: pointer;
+}
+.boom__keep { padding: 10px 20px; border: 0; background: none; color: rgba(255, 255, 255, 0.8); font-size: 16px; font-weight: 700; cursor: pointer; }
+.boom__intro:focus-visible, .boom__keep:focus-visible { outline-color: #fff; }
+@keyframes boom-in { from { opacity: 0; transform: scale(0.6); } }
+@keyframes boom-rise { from { opacity: 0; transform: translateY(50px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .boom { animation: fade-in 0.3s ease-out; }
+  .boom__content { animation: boom-in 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .boom__actions { animation: boom-rise 0.3s ease-out; }
+}
+
 .toast {
   position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 60;
   background: #fff; color: #111; padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 14px;
@@ -275,58 +380,79 @@ p { margin: 0; }
 
 /* ─── Swipe deck ─────────────────────────────────────────────── */
 
-/* Bottom margin: the Pass / Like row hangs half off the card's bottom edge. */
+/* Bottom margin: on wide screens the Pass / Like row hangs half off the card's bottom edge. */
 .deck { position: relative; width: var(--deck-w, 420px); max-width: 100%; aspect-ratio: 3 / 4.4; margin: 0 auto 30px; }
 .swipe-card {
   position: absolute; inset: 0; border-radius: 22px; overflow: hidden; background: #0e0e0e;
   touch-action: none; user-select: none; cursor: grab; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 .swipe-card:active { cursor: grabbing; }
-.swipe-card img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.deck--skeleton .swipe-card { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 106px; background: #1a1a1a; cursor: default; box-shadow: none; }
+.deck--skeleton .skel { background: #262626; height: 12px; border-radius: 6px; }
+/* Card face, after mymatcher SwipeScreen (brands) and BrandSwipeScreen (creators). */
+.sc { position: absolute; inset: 0; }
+.sc > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 /* Room below the logo for the name and details that sit over the card. */
-.swipe-card img.swipe-card__logo { object-fit: contain; padding: 14% 14% 48%; background: #000; }
-/* Card face, after mymatcher SwipeScreen's card styles. */
+.sc > img.swipe-card__logo { object-fit: contain; padding: 14% 14% 48%; background: #000; }
+.sc-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 180px; background: #1c1c1c; color: #333; font-size: 120px; font-weight: 800; }
+.sc--creator .sc-fallback { padding-bottom: 0; color: #4a4a4a; font-size: 96px; }
+.sc-fade-top { position: absolute; inset: 0 0 auto; height: 160px; background: linear-gradient(rgba(0, 0, 0, 0.55), transparent); pointer-events: none; }
+.sc--creator .sc-fade-top { background: linear-gradient(rgba(0, 0, 0, 0.6), transparent); }
+.sc-fade-bottom { position: absolute; inset: auto 0 0; height: 60%; background: linear-gradient(transparent, rgba(14, 14, 14, 0.85) 45%, #0e0e0e); pointer-events: none; }
+.sc--creator .sc-fade-bottom { background: linear-gradient(transparent, rgba(14, 14, 14, 0.8) 50%, #0e0e0e); }
 .sc-verified {
   position: absolute; top: 16px; right: 16px; display: inline-flex; align-items: center; gap: 5px;
   padding: 6px 11px; border-radius: 20px; background: rgba(0, 0, 0, 0.55); border: 0.5px solid rgba(255, 255, 255, 0.18);
   font-size: 12px; font-weight: 600;
 }
-.sc-name { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.sc-verified svg { color: #ff6b2b; }
+.sc--creator .sc-verified { gap: 4px; padding: 5px 10px; border: 0; background: rgba(0, 0, 0, 0.5); font-size: 11px; }
+/* Bottom padding clears the Pass / Like row. */
+.swipe-card__shade { position: absolute; inset: auto 0 0 0; padding: 14px 20px 48px; }
+.sc-name { font-family: var(--font-body), sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -0.6px; line-height: 1.2; }
+.sc--creator .sc-name { font-size: 28px; font-weight: 800; letter-spacing: 0; }
 .sc-cats { color: rgba(255, 255, 255, 0.8); font-size: 14px; margin-top: 3px; }
-.sc-loc { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: #ccc; font-size: 12px; }
+.sc-loc { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 6px; color: #ccc; font-size: 12px; }
+.sc-loc svg { color: #aaa; fill: #aaa; }
 /* Runs to the card's edges, so pills scroll off it rather than wrapping. */
-.sc-tags { display: flex; gap: 8px; margin: 14px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+.sc-tags { display: flex; align-items: center; gap: 10px; height: 44px; margin: 16px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
 .sc-tags::-webkit-scrollbar { display: none; }
 .sc-pill {
-  flex: none; padding: 5px 13px; border-radius: 22px; background: rgba(255, 255, 255, 0.18);
-  border: 0.5px solid rgba(255, 255, 255, 0.35); font-size: 11px; font-weight: 600; white-space: nowrap;
+  flex: none; padding: 7px 15px; border-radius: 22px; background: rgba(255, 255, 255, 0.12);
+  border: 0.5px solid rgba(255, 255, 255, 0.3); font-size: 13px; font-weight: 600; white-space: nowrap;
 }
-.sc-pill--lead { background: var(--accent); border-color: var(--accent); }
-.sc-stats { display: flex; margin-top: 18px; }
-.sc-stats > div { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 0 6px; text-align: center; }
-.sc-stats > div + div { border-left: 1px solid rgba(255, 255, 255, 0.3); }
-.sc-stats b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sc-stats span { margin-top: 2px; color: rgba(255, 255, 255, 0.45); font-size: 11px; }
-.sc-worked { margin-top: 14px; }
+.sc-pill--lead { background: rgba(255, 107, 43, 0.16); border-color: rgba(255, 107, 43, 0.45); color: #ff8a55; font-weight: 700; }
+.sc--creator .sc-pill { padding: 8px 16px; background: rgba(255, 255, 255, 0.15); border-width: 1px; letter-spacing: 0.5px; }
+/* On a creator card the lead is a caption for the row, not a chip. */
+.sc--creator .sc-pill--lead { padding: 0 4px 0 0; background: none; border-color: transparent; color: #9a9a9a; font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.sc-stats { display: flex; align-items: center; margin-top: 20px; padding-top: 14px; border-top: 0.5px solid rgba(255, 255, 255, 0.2); }
+.sc-stats > div { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 6px; text-align: center; }
+.sc-stats > div + div::before { content: ''; position: absolute; left: 0; top: 50%; width: 0.5px; height: 32px; margin-top: -16px; background: rgba(255, 255, 255, 0.2); }
+.sc-stats b { max-width: 100%; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sc--creator .sc-stats b { font-size: 20px; font-weight: 800; }
+.sc-stats span { margin-top: 3px; color: #aaa; font-size: 11px; }
+.sc-worked { margin-top: 16px; padding-right: 80px; }
 .sc-worked > span { display: block; margin-bottom: 8px; color: #9a9a9a; font-size: 12px; font-weight: 600; }
 .sc-worked > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sc-worked .cp__circle { width: 32px; height: 32px; font-size: 15px; }
 .sc-worked b.cp__circle { background: #000; font-size: 12px; font-weight: 700; }
-/* Bottom padding clears the top half of the Pass / Like row. */
-.swipe-card__shade {
-  position: absolute; inset: auto 0 0 0; padding: 90px 20px 48px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6) 30%, rgba(0, 0, 0, 0.92));
+.sc-worked__chip {
+  max-width: 130px; padding: 6px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.08);
+  border: 0.5px solid rgba(255, 255, 255, 0.14); color: #e6e6e6; font-size: 12px; font-weight: 500;
 }
+.sc-worked__chips > b { color: #9a9a9a; font-size: 12px; font-weight: 600; }
 .swipe-card__dots { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; gap: 4px; }
 .swipe-card__dots span { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); }
 .swipe-card__dots span[data-on="true"] { background: #fff; }
 .swipe-card__tap { position: absolute; top: 0; bottom: 40%; width: 50%; border: 0; background: none; cursor: pointer; }
 .stamp {
-  position: absolute; top: 36px; padding: 6px 14px; border: 4px solid; border-radius: 10px;
-  font-size: 30px; font-weight: 900; letter-spacing: 0.06em; pointer-events: none;
+  position: absolute; top: 40px; z-index: 10; padding: 6px 12px; border: 4px solid; border-radius: 8px; background: rgba(0, 0, 0, 0.4);
+  font-size: 28px; font-weight: 900; letter-spacing: 2px; pointer-events: none;
 }
-.stamp--like { left: 24px; color: var(--success); transform: rotate(-14deg); }
-.stamp--nope { right: 24px; color: var(--danger); transform: rotate(14deg); }
+.stamp--like { left: 40px; color: #ff6b2b; transform: rotate(-15deg); }
+.stamp--nope { right: 40px; color: #fff; transform: rotate(15deg); }
+.deck--brand .stamp--like { color: #4caf50; }
+.deck--brand .stamp--nope { color: #ff3b30; }
 .deck-actions {
   position: absolute; left: 0; right: 0; bottom: -30px; z-index: 5; pointer-events: none;
   display: flex; justify-content: center; align-items: center; gap: 28px;
@@ -336,6 +462,32 @@ p { margin: 0; }
 .deck-actions .icon-btn:active { transform: scale(0.94); opacity: 0.9; }
 .deck-actions__pass { width: 60px; height: 60px; background: #fff; color: var(--accent); }
 .deck-actions__like { width: 60px; height: 60px; background: var(--accent); color: #fff; }
+/* Brand loading / empty states (mymatcher BrandSwipeScreen). */
+.deck-state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; padding: 0 32px; text-align: center; }
+.deck-state__title { font-size: 20px; font-weight: 600; }
+.deck-state__title--sm { margin-top: 12px; font-size: 15px; }
+.danger-soft { color: #ff6b6b; }
+.deck-state__sub { margin-top: 8px; color: #8a8a8a; }
+.deck-state__btn { margin-top: 16px; padding: 10px 24px; border: 0; border-radius: 20px; background: #ff6b2b; color: #fff; font-weight: 700; cursor: pointer; }
+.deck-state__btn:active { transform: scale(0.94); opacity: 0.9; }
+
+/* Phones: the buttons sit inside the card's bottom edge, sized per role as in the app. */
+@media (max-width: 767px) {
+  .page--deck .deck-state { flex: 1; min-height: 0; margin-bottom: calc(var(--tab-h) + var(--tab-gap) + 12px); }
+  .swipe-card { box-shadow: none; }
+  .sc > img.swipe-card__logo { object-fit: cover; padding: 0; }
+  .swipe-card__shade { padding-bottom: 106px; }
+  .deck--brand .swipe-card__shade { padding-bottom: 92px; }
+  .deck-actions { bottom: 18px; }
+  .deck-actions__pass { width: 56px; height: 56px; background: #f4f4f4; color: #111; }
+  .deck-actions__like { width: 64px; height: 64px; }
+  .deck-actions__like svg { width: 26px; height: 26px; }
+  .deck--brand .deck-actions__pass { width: 44px; height: 44px; background: #fff; color: #ff3b30; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.18); }
+  .deck--brand .deck-actions__pass svg { width: 18px; height: 18px; }
+  .deck--brand .deck-actions__like { width: 50px; height: 50px; box-shadow: 0 4px 8px rgba(255, 107, 43, 0.4); }
+  .deck--brand .deck-actions__like svg { width: 15px; height: 15px; }
+  .deck-actions .icon-btn:hover { transform: none; }
+}
 
 kbd {
   display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px;
@@ -518,16 +670,74 @@ kbd {
 .composer textarea { border-color: transparent; background: #1e1e1e; }
 .composer textarea:focus { border-color: rgba(255, 107, 43, 0.5); }
 .composer > .icon-btn { flex: none; background: #1e1e1e; }
+/* Phones: the app's chat list (mymatcher ChatScreen): "Chat" and the bell, search, then every match as a row. */
 @media (max-width: 767px) {
-  .inbox .m-header { margin: -4px 8px 14px; padding: 0; }
-  .screen-head--inbox h1 { font-size: 28px; }
-  .screen-head--inbox .screen-head__bell { display: none; }
+  .inbox { padding: 20px 12px 16px; }
+  .inbox .m-header, .new-matches, .inbox__label { display: none; }
+  .inbox .screen-head { padding: 0 12px; }
+  .screen-head--inbox h1 { font-family: var(--font-body), sans-serif; font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
+  .search-pill { border-width: 0.5px; }
+  .chat-row:hover { background: none; }
+  .chat-row:hover::before, .chat-row:hover + .chat-row::before { display: block; }
 }
 .inbox-layout { display: grid; grid-template-columns: 340px 1fr; height: 100dvh; }
 .inbox-layout > aside { border-right: 1px solid var(--border); overflow-y: auto; }
 @media (max-width: 1023px) {
   .inbox-layout { display: block; height: auto; }
   .inbox-layout > aside { border-right: 0; }
+}
+
+/* Bubble parts only phones show: their picture, and an invisible copy of the time that keeps the text clear of it. */
+.bubble-row__col { display: flex; flex-direction: column; align-items: inherit; width: 100%; min-width: 0; }
+.bubble-row__pic, .bubble__spacer { display: none; }
+.composer__box { flex: 1; display: flex; align-items: flex-end; min-width: 0; }
+.composer__send { background: var(--accent); }
+.chat__pic { position: relative; display: flex; flex: none; }
+.chat__name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.chat__status { display: block; }
+/* Phones: the app's conversation (mymatcher ConversationScreen, MessageBubble, Composer). */
+@media (max-width: 767px) {
+  .chat__head { gap: 4px; padding: 10px 8px; background: #121212; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0.5px solid rgba(255, 255, 255, 0.1); }
+  .chat__head .icon-btn { background: none; }
+  .chat__head > .icon-btn:first-child svg { width: 26px; height: 26px; }
+  .chat__who { gap: 10px; }
+  .chat__pic .avatar { width: 38px !important; height: 38px !important; }
+  .chat__online { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #121212; background: #2fd06b; }
+  .chat__name { font-size: 17px; font-weight: 700; }
+  .chat__status { font-size: 12px; color: #8a8a8a; }
+  .chat__status.typing { color: #ff8a55; font-weight: 600; }
+  .chat__body { padding: 12px; }
+  .bubble-row { flex-direction: row; align-items: flex-end; margin-top: 10px; }
+  .bubble-row--join-top { margin-top: 3px; }
+  .bubble-row__pic { display: block; flex: none; width: 30px; margin-right: 8px; }
+  .bubble-row__col { align-items: flex-start; }
+  .bubble-row--mine .bubble-row__col { align-items: flex-end; }
+  .bubble { max-width: 80%; padding: 7px 12px; font-size: 15px; line-height: 21px; border-radius: 18px; }
+  .bubble-row:not(.bubble-row--mine) .bubble { background: #262626; color: #f2f2f2; border-radius: 18px; }
+  .bubble-row--mine .bubble { border-radius: 18px; }
+  .bubble-row--mine.bubble-row--join-top .bubble { border-top-right-radius: 6px; }
+  .bubble-row--mine.bubble-row--join-bottom .bubble { border-bottom-right-radius: 6px; }
+  .bubble-row:not(.bubble-row--mine).bubble-row--join-top .bubble { border-top-left-radius: 6px; }
+  .bubble-row:not(.bubble-row--mine).bubble-row--join-bottom .bubble { border-bottom-left-radius: 6px; }
+  .bubble__meta { position: absolute; right: 10px; bottom: 5px; margin: 0; font-size: 11px; line-height: 13px; color: #9a9a9a; opacity: 1; font-variant-numeric: tabular-nums; }
+  .bubble-row--mine .bubble__meta { color: rgba(255, 255, 255, 0.82); }
+  .bubble__spacer { display: inline-block; visibility: hidden; margin-left: 8px; font-size: 11px; line-height: 0; }
+  /* A bubble with no text (media, a deleted message) keeps its time below. */
+  .bubble:not(:has(.bubble__spacer)) .bubble__meta { position: static; margin-top: 3px; text-align: right; }
+  .bubble__reactions { position: relative; margin: -6px 8px 0; padding: 2px 7px; border-radius: 12px; background: #1f1f1f; border: 1.5px solid #121212; font-size: 14px; }
+  .day-sep { padding: 14px 0 6px; }
+  .day-sep span { padding: 4px 12px; border-radius: 10px; background: #1c1c1c; }
+  .unread-sep { justify-content: center; margin: 14px -12px 4px; padding: 6px 0; background: rgba(255, 107, 43, 0.1); color: #ff8a55; }
+  .unread-sep::before, .unread-sep::after { display: none; }
+  .chat__foot { padding: 8px 0 max(10px, env(safe-area-inset-bottom)); background: #121212; border-top: 0.5px solid rgba(255, 255, 255, 0.08); }
+  .composer { gap: 8px; padding: 0 10px; }
+  .composer > .composer__add { width: 40px; height: 44px; border-radius: 0; background: none; }
+  .composer__box { min-height: 44px; padding: 0 6px 0 16px; border-radius: 22px; background: #1e1e1e; border: 0.5px solid rgba(255, 255, 255, 0.12); }
+  .composer__box:focus-within { border-color: rgba(255, 107, 43, 0.5); }
+  .composer .composer__box textarea { min-height: 42px; max-height: 120px; padding: 11px 0; border: 0; border-radius: 0; background: none; font-size: 16px; line-height: 20px; }
+  .composer__camera { display: grid; place-items: center; width: 36px; height: 42px; border: 0; background: none; color: #bdbdbd; cursor: pointer; }
+  .composer > .composer__send, .composer > .composer__mic { width: 44px; height: 44px; background: #ff6b2b; color: #fff; }
+  .composer > .composer__send:active, .composer > .composer__mic:active { transform: scale(0.92); }
 }
 
 /* ─── Posts & stories ────────────────────────────────────────── */
@@ -594,6 +804,48 @@ kbd {
 }
 .story-ring__name { max-width: 76px; }
 .story-ring__name--me { color: #9a9a9a; }
+.post__fade, .post__on-photo { display: none; }
+
+/* Phones: the app's home. Creators get HomePostCard (above); brands get the
+   brand feed's FeedPostCard and a smaller story rail (mymatcher app/(brand-tabs)/home.tsx). */
+@media (max-width: 767px) {
+  .page--home { padding: 0 16px; }
+  .stories-row { margin: 0 -16px; padding: 16px; }
+  .home--brand .stories-row { gap: 14px; padding: 16px 16px 8px; }
+  .home--brand .story-ring { width: 72px; gap: 6px; font-size: 11px; }
+  .home--brand .story-ring .ring { width: 72px; height: 72px; }
+  /* Avatar 54 inside a #1e1e1e ring inside the dark gap, as the app nests them. */
+  .home--brand .story-ring .ring > * { width: 66px !important; height: 66px !important; padding: 3px; background: #1e1e1e; }
+  .home--brand .story-ring__add { top: 50px; }
+  .home--brand .story-ring__add svg { width: 11px; height: 11px; }
+  .home--brand .story-ring__name { max-width: 72px; }
+  .home--brand .feed { gap: 20px; }
+  .home--brand .post { max-width: 520px; }
+  .home--brand .post__media { aspect-ratio: 0.78; border-radius: 28px; background: #1a1a1a; }
+  .home--brand .post__media::before { height: 160px; background: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.3), transparent); }
+  .home--brand .post__fade { display: block; position: absolute; inset: auto 0 0; z-index: 1; height: 200px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.85)); pointer-events: none; }
+  .home--brand .post__head { gap: 10px; padding: 16px; }
+  .home--brand .post__author { gap: 10px; }
+  .home--brand .post__author .avatar { width: 42px !important; height: 42px !important; }
+  .home--brand .post__name { font-size: 15px; }
+  .home--brand .post__meta { font-size: 11px; color: rgba(255, 255, 255, 0.7); }
+  .home--brand .post__more { width: 34px; height: 34px; margin-left: 0; }
+  .home--brand .post__more svg { width: 18px; height: 18px; }
+  .home--brand .post__on-photo {
+    display: -webkit-box; position: absolute; left: 20px; right: 20px; bottom: 78px; z-index: 2;
+    -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    color: #fff; font-size: 16px; font-weight: 500; line-height: 23px; white-space: pre-wrap;
+  }
+  /* The caption under the card stays for screen readers only; the one on the photo is aria-hidden. */
+  .home--brand .post__caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .home--brand .post__bar {
+    height: 62px; align-items: center; justify-content: flex-start; gap: 28px; padding: 0 24px;
+    border-top: 0.5px solid rgba(255, 255, 255, 0.15);
+  }
+  .home--brand .post__bar::before { mask-image: none; -webkit-mask-image: none; background: rgba(0, 0, 0, 0.25); }
+  .home--brand .post__bar button { gap: 6px; font-size: 15px; }
+  .home--brand .post__bar svg { width: 22px; height: 22px; }
+}
 .story-stage {
   position: relative; height: min(92dvh, 860px); aspect-ratio: 9 / 16; max-width: 100%;
   border-radius: 16px; overflow: hidden; background: #000;
@@ -923,14 +1175,199 @@ kbd {
 .like-card__veil-heart { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: var(--accent); }
 .like-card--skeleton { background: #1a1a1a; }
 @media (prefers-reduced-motion: no-preference) { .like-card--skeleton { animation: skel-pulse 1.4s ease-in-out infinite; } }
+.likes-head__row { display: flex; justify-content: space-between; align-items: center; }
+/* Phones: the app's Likes screen. Big title and bell, the premium banner, a 2-column grid. */
+.likes-banner { flex-direction: column; align-items: center; margin: 10px 8px 30px; text-align: center; }
+.likes-banner__heart { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 16px; border-radius: 50%; background: #fff; color: #ff6b2b; }
+.likes-banner h2 { margin-bottom: 10px; font-family: var(--font-body), sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0; }
+.likes-banner p { margin-bottom: 20px; font-size: 14px; line-height: 20px; color: #fff; }
+.likes-banner__cta { padding: 12px 24px; border: 0; border-radius: 24px; background: #fff; color: #000; font-size: 14px; font-weight: 700; cursor: pointer; }
+.likes-loading { flex-direction: column; align-items: center; padding-top: 80px; }
+.likes-loading p { margin-top: 12px; font-size: 14px; color: #888; }
 @media (max-width: 767px) {
-  .page--likes { padding: 12px 24px 32px; }
-  .page--likes .m-header { margin: 0 -4px 14px; padding: 0; }
-  .likes-head h1 { font-size: 28px; }
+  .page--likes { padding: 20px 24px 32px; }
+  .page--likes .m-header, .likes-head__sub, .likes-count, .likes-hero, .segmented, .likes-section__title, .like-card__chip { display: none; }
+  .likes-banner, .likes-loading { display: flex; }
+  .likes-head { margin-bottom: 16px; }
+  .likes-head h1 { font-family: var(--font-body), sans-serif; font-size: 34px; font-weight: 700; letter-spacing: 0; }
+  .likes-section + .likes-section { margin-top: 16px; }
   .likes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .like-card, .like-card img { animation: none !important; transition: none !important; }
 }
 .inbox-layout > section { min-width: 0; }
 @media (max-width: 1023px) {
   .inbox-layout--open > aside { display: none; }
   .inbox-layout:not(.inbox-layout--open) > section { display: none; }
+}
+
+/* ─── Pushed screens on phones ───────────────────────────────── */
+
+.notifs-head__all:disabled { opacity: 0.35; cursor: default; }
+.post__comments-cta { display: block; margin-top: 8px; padding: 4px 6px; border: 0; background: none; color: #9a9a9a; font-size: 13px; font-weight: 600; cursor: pointer; }
+/* Phones: the app's notifications header and single post (mymatcher NotificationsScreen, app/p/[id].tsx). */
+@media (max-width: 767px) {
+  .page--notifs { padding: 0 8px 24px; }
+  .notifs-head { margin: 0 -8px 8px; padding: 10px 8px; border-bottom: 0.5px solid rgba(255, 255, 255, 0.1); }
+  .notifs-head .icon-btn, .page--post .page__head .icon-btn { background: none; }
+  .notifs-head .icon-btn svg, .page--post .page__head .icon-btn svg { width: 26px; height: 26px; }
+  .notifs-head h1 { font-family: var(--font-body), sans-serif; }
+
+  .page--post { padding: 0 0 24px; }
+  .page--post .page__head { margin: 0; padding: 12px 16px; }
+  .page--post .page__title { font-family: var(--font-body), sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0; color: #e0e0e0; text-align: center; }
+  .page__head-spacer { width: 40px; flex: none; }
+  .post--detail { max-width: none; }
+  .post--detail .post__media { display: flex; flex-direction: column; aspect-ratio: auto; border-radius: 0; overflow: visible; background: none; }
+  .post--detail .post__media::before, .post--detail .post__bar::before { display: none; }
+  .post--detail .post__head { position: static; padding: 0 16px 12px; }
+  .post--detail .post__author { gap: 10px; }
+  .post--detail .post__author .avatar { width: 40px !important; height: 40px !important; border: 0; }
+  .post--detail .post__name { font-size: 14px; font-weight: 600; color: #e0e0e0; }
+  .post--detail .post__meta { color: #9a9a9a; }
+  .post--detail .post__more { background: none; }
+  .post--detail .post__img { position: static; height: auto; aspect-ratio: var(--post-aspect, 0.85); background: #1a1a1a; }
+  .post--detail .post__bar { position: static; height: auto; justify-content: flex-start; gap: 22px; padding: 14px 16px 0; }
+  .post--detail .post__bar button { gap: 6px; font-size: 13px; color: #cfcfcf; }
+  .post--detail .post__bar svg { width: 23px; height: 23px; color: #fff; }
+  .post--detail .post__bar button:first-child svg { width: 25px; height: 25px; }
+  .post--detail .post__heart--on svg { color: #ff3b30; }
+  .post--detail .post__caption { margin-top: 10px; padding: 0 16px; color: #e0e0e0; }
+  .post--detail .post__comments-cta { padding: 4px 16px; }
+}
+
+/* New post, as the app's create-post screen. */
+.create-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.create-head h1 { flex: 1; font-family: var(--font-body), sans-serif; font-size: 17px; font-weight: 700; letter-spacing: -0.3px; text-align: center; }
+.create-head__back { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0.5px solid rgba(255, 255, 255, 0.12); background: #1a1a1a; color: #fff; cursor: pointer; }
+.create-head__share {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 86px; height: 40px; padding: 0 18px;
+  border: 0; border-radius: 20px; background: #ff6b2b; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.create-head__share:disabled { background: #1a1a1a; color: #6f6f6f; cursor: default; }
+.create { max-width: 520px; margin: 0 auto; }
+.create__aspects { display: flex; gap: 8px; margin-bottom: 14px; }
+.create__aspect { padding: 7px 16px; border: 0.5px solid rgba(255, 255, 255, 0.14); border-radius: 20px; background: #161616; color: #9a9a9a; font-size: 13px; font-weight: 600; cursor: pointer; }
+.create__aspect[aria-pressed="true"] { background: #fff; border-color: #fff; color: #111; }
+.create__picker {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 20px;
+  border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 20px; background: #131313; text-align: center; cursor: pointer;
+}
+.create__picker:active { border-color: rgba(255, 107, 43, 0.5); }
+.create__ring { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 8px; border-radius: 50%; background: rgba(255, 107, 43, 0.1); color: #ff6b2b; }
+.create__picker b { font-size: 18px; font-weight: 700; }
+.create__picker-sub { font-size: 13px; color: #8a8a8a; }
+.create__picker-btns { display: flex; gap: 10px; margin-top: 14px; }
+.create__btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 22px;
+  background: none; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.create__btn--primary { border-color: #ff6b2b; background: #ff6b2b; }
+.create__preview { position: relative; width: 100%; border-radius: 20px; overflow: hidden; background: #131313; }
+.create__preview::after { content: ''; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.5)); pointer-events: none; }
+.create__preview img { width: 100%; height: 100%; object-fit: cover; }
+.create__clear { position: absolute; top: 10px; right: 10px; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer; }
+.create__replace { position: absolute; left: 12px; bottom: 12px; z-index: 1; padding: 8px 14px; border: 0; border-radius: 18px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.create__caption { display: flex; flex-direction: column; margin-top: 16px; padding: 16px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; background: #131313; }
+.create__caption:focus-within { border-color: #ff6b2b; background: #161616; }
+.create__caption > span:first-child { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #bdbdbd; }
+.create__caption textarea { min-height: 90px; padding: 0; border: 0; background: none; color: #fff; font-size: 15px; line-height: 22px; resize: none; outline: none; }
+.create__count { margin-top: 10px; padding-top: 10px; border-top: 0.5px solid rgba(255, 255, 255, 0.08); font-size: 12px; color: #8a8a8a; text-align: right; }
+.create__info { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; color: #8a8a8a; }
+@media (max-width: 767px) {
+  .page--create { padding: 0 16px 32px; background: #0d0d0d; min-height: 100dvh; }
+  .create-head { margin: 0 -16px 16px; padding: 14px 16px; border-bottom: 0.5px solid rgba(255, 255, 255, 0.08); }
+}
+
+/* ─── Phones: sign-in and onboarding, as the app (mymatcher LoginScreen, onboarding/*) ─── */
+
+.auth__logo { display: flex; }
+.otp-dots { display: flex; justify-content: center; gap: 8px; }
+.otp-dots span { width: 8px; height: 8px; border-radius: 50%; background: #333; }
+.otp-dots span[data-on="true"] { background: #f05a28; }
+.otp-mail { place-items: center; width: 72px; height: 72px; margin: 0 auto 8px; border-radius: 50%; border: 1px solid #1f1f1f; background: rgba(255, 255, 255, 0.06); color: #f05a28; }
+@media (max-width: 767px) {
+  .auth { background: #0f0f0f; }
+  .auth .btn--primary { background: #f05a28; }
+  .auth .btn--primary:disabled { background: #f05a28; color: #fff; opacity: 0.5; }
+  .auth--landing { place-items: start center; padding: max(20dvh, 140px) 14px 32px; }
+  .auth--landing .auth__panel { max-width: 500px; gap: 0; }
+  .auth--landing .auth__logo { display: none; }
+  .auth--landing .auth__title { font-size: 48px; font-weight: 700; line-height: 47px; letter-spacing: -2px; text-align: center; }
+  .auth--landing .auth__sub { margin-top: 18px; font-size: 18px; color: #f0f0f0; text-align: center; }
+  .auth--landing .alert { margin-top: 16px; }
+  .auth--landing .auth__panel > .btn--primary { margin-top: 48px; min-height: 64px; font-size: 20px; font-weight: 700; }
+  .auth--landing .auth__panel > .btn--light { margin-top: 16px; min-height: 56px; font-size: 16px; font-weight: 400; }
+  .auth__or { margin-top: 24px; font-size: 20px; font-weight: 700; text-align: center; }
+  .auth--landing .auth__social { margin-top: 24px; gap: 16px; }
+  .auth__social .icon-btn { width: 50px; height: 50px; background: #f05a28; color: #0f0f0f; }
+  .auth__social .fa-brand { font-size: 24px; }
+  .auth__social svg { width: 24px; height: 24px; }
+  .auth__switch { margin-top: 48px; font-size: 16px; color: #d4d4d4; }
+  .auth__switch button { color: #f05a28 !important; font-weight: 400; text-decoration: underline; }
+
+  .auth--form { place-items: start stretch; padding: 60px 14px 32px; }
+  .auth--form .auth__panel { max-width: none; gap: 0; }
+  .auth__back { width: auto; height: auto; margin-bottom: 32px; align-self: flex-start; background: none; }
+  .auth__back svg { width: 24px; height: 24px; }
+  .auth--form .auth__title { font-size: 40px; font-weight: 700; line-height: 44px; letter-spacing: 0; }
+  .auth--form .auth__sub { margin: 8px 0 32px; font-size: 14px; color: #8a8a8a; }
+  .auth--form .stack { gap: 20px; }
+  .auth--form .field > span { font-size: 13px; font-weight: 500; color: #8a8a8a; }
+  .auth--form .input { border: 1.5px solid #262626; background: #000; font-size: 16px; }
+  .auth--form .btn--primary { min-height: 56px; font-size: 18px; }
+  .auth--form .btn--ghost { color: #f05a28; font-weight: 500; text-decoration: underline; }
+  .auth--form .btn--ghost:disabled { color: #555; text-decoration: none; opacity: 1; }
+  .auth--form .otp-mail { display: grid; }
+  .auth--form .otp-input { border-color: #3a3a3a; border-radius: 16px; padding: 18px; font-size: 28px; letter-spacing: 8px; }
+
+  .ob { padding: 16px 20px 0; background: #0f0f0f; }
+  .ob__head { margin-bottom: 24px; }
+  .ob__head .icon-btn { width: auto; height: auto; background: none; }
+  .ob__head .icon-btn svg { width: 24px; height: 24px; }
+  /* The app shows no progress bar; screen readers still hear the step. */
+  .ob__bar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ob__title { font-family: var(--font-body), sans-serif; font-size: 40px; font-weight: 700; line-height: 44px; letter-spacing: 0; margin-bottom: 12px; }
+  .ob__subtitle { padding-right: 20px; font-size: 14px; line-height: 20px; color: #8a8a8a; }
+  .ob__body { padding-top: 32px; }
+  .ob__foot { padding: 16px 0 max(32px, env(safe-area-inset-bottom)); }
+  .ob__foot .btn { min-height: 56px; font-size: 18px; font-weight: 700; }
+  .ob .btn--primary { background: #f05a28; }
+  .ob .btn--primary:disabled { background: #f05a28; color: #fff; opacity: 0.5; }
+  .ob__chips { gap: 12px; }
+  .ob .chip { padding: 12px 16px; border: 1.5px solid #262626; background: #0a0a0a; color: #a0a0a0; font-size: 14px; font-weight: 600; }
+  .ob .chip[aria-pressed="true"] { border-color: #f05a28; background: #0a0a0a; color: #f05a28; }
+  .chip__check { color: #f05a28; }
+  .choice { justify-content: space-between; min-height: 86px; padding: 0 24px; border: 1.5px solid #262626; border-radius: 16px; background: #0a0a0a; }
+  .choice:hover { border-color: #262626; background: #0a0a0a; }
+  .choice b { font-size: 16px; font-weight: 600; color: #e0e0e0; }
+  .choice[aria-pressed="true"] { border-color: #f05a28; background: rgba(255, 90, 31, 0.05); }
+  .choice[aria-pressed="true"] b { color: #f05a28; }
+  .choice__radio { position: relative; order: 2; width: 24px; height: 24px; border: 1.5px solid #444; }
+  .choice[aria-pressed="true"] .choice__radio { border-color: #f05a28; background: #f05a28; box-shadow: none; }
+  .choice[aria-pressed="true"] .choice__radio::after {
+    content: ''; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px;
+    border: solid #000; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+  }
+  .ob .input { border: 1.5px solid #262626; background: #000; }
+  .ob .input::placeholder { color: #555; }
+  .ob .ob__big { height: 86px; border-width: 1px; font-size: 14px; font-weight: 600; text-align: center; }
+  .ob .textarea { border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; background: #111; min-height: 150px; }
+  .ob .textarea:focus { border-color: #f05a28; }
+  .photo-grid { gap: 10px 3.5%; }
+  .photo-slot { aspect-ratio: 0.65; border: 1px solid #262626; border-radius: 12px; background: #000; color: #444; }
+}
+
+/* ─── Phones: stories fill the screen, as in the app ─── */
+@media (max-width: 767px) {
+  .overlay.story-overlay { place-items: center; padding: 0; background: #000 !important; animation: none; }
+  .story-stage { width: 100vw; height: 100dvh; max-width: none; aspect-ratio: auto; border-radius: 0; }
+  .story-stage__bars { top: calc(10px + env(safe-area-inset-top)); }
+  .story-stage__head { top: calc(22px + env(safe-area-inset-top)); }
+  .story-editor { padding: 0 0 32px; background: #000; min-height: 100dvh; }
+  .story-editor .page__head { margin: 0; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+  .story-editor .page__head .icon-btn { background: none; }
+  .story-editor .page__title { font-family: var(--font-body), sans-serif; font-size: 17px; font-weight: 700; letter-spacing: 0; }
+  .story-editor__stage { width: 100% !important; border-radius: 0 !important; }
+  .story-editor > .row { gap: 16px !important; }
+  .story-editor__tools { min-width: 0 !important; padding: 0 16px; }
 }

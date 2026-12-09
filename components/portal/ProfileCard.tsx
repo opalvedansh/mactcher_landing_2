@@ -21,7 +21,8 @@ export function formatBudget(min?: number | null, max?: number | null) {
 
 // `logo`: the image is a logo, shown whole rather than cropped like a photo.
 // `lead`: an accent pill in front of the tags, naming what they are.
-type Card = { image: string | null; logo?: boolean; lead?: string; name: string; verified: boolean; subtitle: string; location: string; tags: string[]; stats: { value: string; label: string }[]; workedWith?: string[] };
+// `kind`: whose card it is; the app draws brand and creator cards differently.
+type Card = { kind: 'brand' | 'creator'; image: string | null; logo?: boolean; lead?: string; name: string; verified: boolean; subtitle: string; location: string; tags: string[]; stats: { value: string; label: string }[]; workedWith?: string[] };
 
 export function brandCard(p: BrandProfile): Card {
   const stats: Card['stats'] = [];
@@ -30,6 +31,7 @@ export function brandCard(p: BrandProfile): Card {
   if (p.vibes?.length) stats.push({ value: p.vibes[0], label: 'Brand Vibe' });
   if (p.campaign_types?.length) stats.push({ value: String(p.campaign_types.length), label: p.campaign_types.length === 1 ? 'Campaign Type' : 'Campaign Types' });
   return {
+    kind: 'brand',
     image: (isValidUrl(p.cover_url) ? p.cover_url : null) ?? (isValidUrl(p.logo_url) ? p.logo_url : null),
     logo: !isValidUrl(p.cover_url),
     name: p.name || 'Brand',
@@ -52,6 +54,7 @@ export function creatorCard(p: InfluencerProfile): Card {
     if (p.avg_views > 0) stats.push({ value: compactCount(p.avg_views), label: 'Avg views' });
   }
   return {
+    kind: 'creator',
     image: isValidUrl(p.avatar_url) ? p.avatar_url : (p.photos ?? []).find(isValidUrl) ?? null,
     name: p.name || 'Creator',
     verified: !!p.verified,
@@ -65,34 +68,46 @@ export function creatorCard(p: InfluencerProfile): Card {
 }
 
 const SHOWN_WORKED = 5;
+// The app's creator card lists up to three names as chips, then "+N".
+const SHOWN_WORKED_CHIPS = 3;
 
+// Card face after mymatcher SwipeScreen (brand cards) and BrandSwipeScreen (creator cards).
 export function ProfileCard({ card }: { card: Card }) {
+  const worked = card.workedWith ?? [];
   return (
-    <>
+    <div className={`sc sc--${card.kind}`}>
       {card.image ? <img src={card.image} alt="" draggable={false} className={card.logo ? 'swipe-card__logo' : undefined} /> : (
-        <div className="center" style={{ minHeight: '100%', fontSize: 120, fontWeight: 800, color: '#333' }}>{card.name.charAt(0).toUpperCase()}</div>
+        <div className="sc-fallback" aria-hidden="true">{card.name.charAt(0).toUpperCase()}</div>
       )}
-      {card.verified && <span className="sc-verified"><Icon name="check" size={13} width={3} /> Verified</span>}
+      <span className="sc-fade-top" aria-hidden="true" />
+      <span className="sc-fade-bottom" aria-hidden="true" />
+      {card.verified && (
+        <span className="sc-verified"><Icon name="verified" size={15} width={2.4} />{card.kind === 'brand' ? 'Verified Brand' : 'Verified'}</span>
+      )}
       <div className="swipe-card__shade">
-        <h2 className="sc-name">{card.name}</h2>
-        {card.subtitle && <p className="sc-cats">{card.subtitle}</p>}
-        {card.location && <p className="sc-loc"><Icon name="pin" size={13} />{card.location}</p>}
+        <h2 className="sc-name ellipsis">{card.name}</h2>
+        {card.subtitle && <p className="sc-cats ellipsis">{card.subtitle}</p>}
+        {card.location && <p className="sc-loc"><Icon name="pin" size={14} /><span className="ellipsis">{card.location}</span></p>}
         {card.tags.length > 0 && <div className="sc-tags">{card.lead && <span className="sc-pill sc-pill--lead">{card.lead}</span>}{card.tags.map((t) => <span key={t} className="sc-pill">{t}</span>)}</div>}
         {card.stats.length > 0 && (
           <div className="sc-stats">
-            {card.stats.map((s) => <div key={s.label}><b>{s.value}</b><span>{s.label}</span></div>)}
+            {card.stats.map((s) => <div key={s.label}><b className="ellipsis">{s.value}</b><span>{s.label}</span></div>)}
           </div>
         )}
-        {!!card.workedWith?.length && (
+        {worked.length > 0 && (
           <div className="sc-worked">
-            <span>Worked With</span>
-            <div>
-              {card.workedWith.slice(0, SHOWN_WORKED).map((c) => <CompanyLogo key={c} name={c} />)}
-              {card.workedWith.length > SHOWN_WORKED && <b className="cp__circle">+{card.workedWith.length - SHOWN_WORKED}</b>}
+            <span>Worked with</span>
+            <div className="wide-only">
+              {worked.slice(0, SHOWN_WORKED).map((c) => <CompanyLogo key={c} name={c} />)}
+              {worked.length > SHOWN_WORKED && <b className="cp__circle">+{worked.length - SHOWN_WORKED}</b>}
+            </div>
+            <div className="phone-only sc-worked__chips">
+              {worked.slice(0, SHOWN_WORKED_CHIPS).map((c) => <span key={c} className="sc-worked__chip ellipsis">{c}</span>)}
+              {worked.length > SHOWN_WORKED_CHIPS && <b>+{worked.length - SHOWN_WORKED_CHIPS}</b>}
             </div>
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

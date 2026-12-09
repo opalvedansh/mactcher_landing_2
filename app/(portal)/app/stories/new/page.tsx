@@ -421,14 +421,14 @@ export default function NewStoryPage() {
   const music = layout.music;
 
   return (
-    <main className="page" style={{ maxWidth: 1000 }}>
+    <main className="page story-editor" style={{ maxWidth: 1000 }}>
       <div className="page__head">
         <button className="icon-btn" onClick={close} aria-label="Close"><Icon name="close" /></button>
         <h1 className="page__title grow">New story</h1>
       </div>
       <input ref={fileRef} type="file" accept={ACCEPT} hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
       <div className="row wrap" style={{ alignItems: 'flex-start', gap: 24 }}>
-        <div ref={stageRef} style={{ width: 'min(100%, 380px)', borderRadius: 16, overflow: 'hidden', position: 'relative', touchAction: 'none', cursor: drawing ? 'crosshair' : undefined }}
+        <div ref={stageRef} className="story-editor__stage" style={{ width: 'min(100%, 380px)', borderRadius: 16, overflow: 'hidden', position: 'relative', touchAction: 'none', cursor: drawing ? 'crosshair' : undefined }}
           onPointerDown={drawing ? drawDown : () => setSelected(null)}
           onPointerMove={drawing ? drawMove : onPointerMove}
           onPointerUp={drawing ? drawUp : () => { drag.current = null; }}
@@ -443,7 +443,7 @@ export default function NewStoryPage() {
           </StoryCanvas>
         </div>
 
-        <div className="stack grow" style={{ minWidth: 260 }}>
+        <div className="stack grow story-editor__tools" style={{ minWidth: 260 }}>
           {drawing ? (
             <div className="card stack">
               <div className="row wrap">

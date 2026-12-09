@@ -41,8 +41,31 @@ export default function MatchPage() {
 
   let body;
   // A page still on its way shows the spinner, not "you've seen everyone".
-  if (loading || (deck.length === 0 && loadingMore)) body = <div className="center" style={{ minHeight: 400 }}><Spinner /></div>;
-  else if (error) {
+  // Loading, error and empty states follow each role's app screen.
+  if (loading || (deck.length === 0 && loadingMore)) {
+    body = isBrand
+      ? <div className="deck-state" role="status"><Spinner /><p className="deck-state__title deck-state__title--sm">Finding creators</p></div>
+      : (
+        <div className="deck deck--skeleton" role="status" aria-label="Finding brands">
+          <div className="swipe-card"><span className="skel" style={{ width: '55%', height: 24 }} /><span className="skel" style={{ width: '35%', marginTop: 10 }} /><span className="skel" style={{ width: '70%', height: 36, marginTop: 22, borderRadius: 18 }} /></div>
+        </div>
+      );
+  } else if (isBrand && error) {
+    body = (
+      <div className="deck-state" role="status">
+        <p className="deck-state__title danger-soft">Couldn&apos;t load creators</p>
+        <button className="deck-state__btn" onClick={loadFeed}>Retry</button>
+      </div>
+    );
+  } else if (isBrand && deck.length === 0) {
+    body = (
+      <div className="deck-state" role="status">
+        <p className="deck-state__title">That is everyone for now</p>
+        <p className="deck-state__sub">New creators appear as they join.</p>
+        <button className="deck-state__btn" onClick={loadFeed}>Refresh</button>
+      </div>
+    );
+  } else if (error) {
     body = (
       <EmptyState icon="cloudOff" tone="muted" title={isBrand ? "Couldn't load creators" : "Couldn't load brands"} body="Check your connection and try again."
         action={<button className="btn btn--outline" onClick={loadFeed}>Try again</button>} />
@@ -62,6 +85,7 @@ export default function MatchPage() {
         renderCard={(p) => <ProfileCard card={cardOf(p)} />}
         onSwipe={onSwipe}
         onOpen={(p) => router.push(`/app/profile/${p.user_id}`)}
+        brand={isBrand}
       />
     );
   }

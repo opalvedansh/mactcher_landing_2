@@ -21,11 +21,13 @@ export async function cropToAspect(file: File, aspect: number): Promise<string> 
 }
 
 /** Opens the file picker and resolves with the chosen file, or null when cancelled. */
-export function pickFile(accept: string): Promise<File | null> {
+/** `capture` opens a phone's camera straight away; desktops ignore it. */
+export function pickFile(accept: string, capture?: 'environment' | 'user'): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
+    if (capture) input.setAttribute('capture', capture);
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.addEventListener('cancel', () => resolve(null));
     input.click();
