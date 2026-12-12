@@ -105,6 +105,8 @@ export function SwipeDeck<T>({ items, keyOf, labelOf, renderCard, onSwipe, onOpe
         <div className="deck-actions">
           <button className="icon-btn deck-actions__pass" onClick={() => flingRef.current?.('left')} aria-label="Pass"><Icon name="close" size={28} width={2.6} /></button>
           <button className="icon-btn deck-actions__like" onClick={() => flingRef.current?.('right')} aria-label="Like"><NavIcon name="heart" size={26} /></button>
+          {/* The design's plain grey third button; it opens the profile, as tapping the card does. */}
+          <button className="icon-btn deck-actions__profile" onClick={() => onOpen(top)} aria-label="View profile" />
         </div>
       </div>
       <p className="deck-hint">Drag the card, or press <kbd aria-label="left arrow">←</kbd> <kbd aria-label="right arrow">→</kbd></p>

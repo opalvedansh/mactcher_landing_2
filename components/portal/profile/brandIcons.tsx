@@ -27,7 +27,13 @@ const VIBE: Record<string, ReactNode> = {
 // Unknown names (saved before the catalogue) fall back to a star, as the app's Ionicons fallback.
 const STAR = <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z" stroke={A} strokeWidth="2" strokeLinejoin="round" />;
 
-export const CampaignIcon = ({ type, size = 24 }: { type: string; size?: number }) => <Svg size={size}>{CAMPAIGN[type]?.(A) ?? STAR}</Svg>;
+export const CampaignIcon = ({ type, size = 24, color = A }: { type: string; size?: number; color?: string }) => <Svg size={size}>{CAMPAIGN[type]?.(color) ?? STAR}</Svg>;
+
+// The choices a brand picks from on their own profile, as in the app.
+export const CAMPAIGN_TYPES = Object.keys(CAMPAIGN);
+export const VIBES = Object.keys(VIBE);
+/** The catalogue plus anything already saved that is not in it. */
+export const withSaved = (catalogue: string[], saved: string[] = []) => [...catalogue, ...saved.filter((v) => !catalogue.includes(v))];
 export const VibeIcon = ({ vibe, size = 22 }: { vibe: string; size?: number }) => <Svg size={size}>{VIBE[vibe] ?? STAR}</Svg>;
 
 export const DELIVERABLE_ICON = {

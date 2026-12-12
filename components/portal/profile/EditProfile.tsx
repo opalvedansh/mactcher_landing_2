@@ -14,16 +14,13 @@ import { LocationPicker, type LocationResult } from '../LocationPicker';
 import { PackageEditor } from '../PackageEditor';
 import { Modal, Spinner, errorText } from '../ui';
 import { Icon } from '../icons';
+import { CAMPAIGN_TYPES, VIBES, withSaved } from './brandIcons';
 
-// From mymatcher BrandProfileScreen.tsx (brands set these on their profile).
-const CAMPAIGN_TYPES = ['Paid Collaboration', 'Product Review', 'UGC Campaign', 'Brand Ambassador', 'Event Coverage'];
-const VIBES = ['Premium', 'Minimal', 'Bold', 'Authentic', 'Genz'];
 const PAYMENT_MODES: { value: PaymentMode; label: string }[] = [
   { value: 'bank_transfer', label: 'Bank transfer' }, { value: 'upi', label: 'UPI' },
   { value: 'cheque', label: 'Cheque' }, { value: 'paypal', label: 'PayPal' },
 ];
 
-const withSaved = (catalogue: string[], saved: string[] = []) => [...catalogue, ...saved.filter((v) => !catalogue.includes(v))];
 const toggle = (list: string[], v: string, max?: number) =>
   list.includes(v) ? list.filter((x) => x !== v) : max && list.length >= max ? list : [...list, v];
 const int = (s: string) => (s.trim() === '' ? undefined : Math.max(0, Math.trunc(Number(s.replace(/\D/g, '')))));

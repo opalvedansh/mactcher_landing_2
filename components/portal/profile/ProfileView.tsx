@@ -8,18 +8,18 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import type { BrandProfile, InfluencerProfile, AnyProfile, PaymentMode, MatchRecord, Responsiveness } from '@/lib/matchr/types';
-import { getMatchStats, getMatches, getMyResponsiveness } from '@/lib/matchr/api';
+import { getMatchStats, getMatches, getMyResponsiveness, updateMyProfile } from '@/lib/matchr/api';
 import { compactCount, displayHandle, platformLabel } from '@/lib/matchr/utils/followers';
 import { describePackage, type CreatorPackage } from '@/lib/matchr/utils/packages';
 import { categoryLabel } from '@/lib/matchr/options';
 import { isValidUrl } from '../ProfileCard';
-import { Avatar } from '../ui';
+import { Avatar, errorText } from '../ui';
 import { showAlert } from '../dialogs';
 import { CreatorReviews } from './CreatorReviews';
 import { BusinessVerifyModal } from './Verify';
 import { Icon, MatchrLogo, Verified, type IconName } from '../icons';
 import { CompanyLogo, GLYPH, PlatformLogo } from './brandLogos';
-import { CampaignIcon, DELIVERABLE_ICON, VibeIcon } from './brandIcons';
+import { CAMPAIGN_TYPES, CampaignIcon, DELIVERABLE_ICON, VIBES, VibeIcon, withSaved } from './brandIcons';
 import { SectionEditor, type SectionKey } from './SectionEditors';
 
 const PAYMENT_LABEL: Record<PaymentMode, string> = { bank_transfer: 'Bank transfer', upi: 'UPI', cheque: 'Cheque', paypal: 'PayPal' };
@@ -221,6 +221,7 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
   const [matchTotal, setMatchTotal] = useState(0);
   const [resp, setResp] = useState<Responsiveness | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [savingPick, setSavingPick] = useState(false);
 
   useEffect(() => {
     if (!own) return;
@@ -254,6 +255,28 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
   const status = p.verification_status ?? 'none';
   const shown = (matches ?? []).slice(0, MAX_SHOWN_MATCHES);
   const extra = matchTotal - shown.length;
+  // Own profile: every choice shows and a tap saves it, as in the app. Others see only what was picked.
+  const pickable = own && !!onProfileChange;
+  const campaignTypes = p.campaign_types ?? [];
+  const vibes = p.vibes ?? [];
+  const typeChoices = pickable ? withSaved(CAMPAIGN_TYPES, campaignTypes) : campaignTypes;
+  const vibeChoices = pickable ? withSaved(VIBES, vibes) : vibes;
+
+  const togglePick = async (field: 'campaign_types' | 'vibes', value: string) => {
+    if (!onProfileChange || savingPick) return;
+    const current = p[field] ?? [];
+    const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
+    onProfileChange({ ...p, [field]: next });
+    setSavingPick(true);
+    try {
+      onProfileChange(await updateMyProfile({ [field]: next }));
+    } catch (e) {
+      onProfileChange(p);
+      showAlert('Could not save', errorText(e, 'Check your connection and try again.'));
+    } finally {
+      setSavingPick(false);
+    }
+  };
 
   return (
     <div className="bp">
@@ -306,22 +329,42 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
         </div>
       </div>
 
-      {(p.campaign_types ?? []).length > 0 && (
+      {typeChoices.length > 0 && (
         <div className="bp__card">
           <h3>Campaign type</h3>
           <div className="bp__types">
-            {p.campaign_types.map((t) => (
-              <span key={t} className="bp__type"><CampaignIcon type={t} size={24} />{t.replace(' ', '\n')}</span>
-            ))}
+            {typeChoices.map((t) => {
+              const picked = campaignTypes.includes(t);
+              return (
+                <button key={t} type="button" className={`bp__type${picked ? ' bp__type--picked' : ''}`} disabled={!pickable}
+                  role={pickable ? 'checkbox' : undefined} aria-checked={pickable ? picked : undefined} aria-label={t}
+                  onClick={() => togglePick('campaign_types', t)}>
+                  <CampaignIcon type={t} size={24} color={picked ? '#F05A28' : '#6B6B6B'} />{t.replace(' ', '\n')}
+                </button>
+              );
+            })}
           </div>
+          {pickable && campaignTypes.length === 0 && <p className="bp__card-note">Tap the ones you run. Creators see only what you pick.</p>}
         </div>
       )}
 
-      {(p.vibes ?? []).length > 0 && (
+      {vibeChoices.length > 0 && (
         <>
-          <div className="bp__row"><h2>Brand vibe</h2></div>
+          <div className="bp__row">
+            <h2>Brand vibe</h2>
+            {pickable && <span className="bp__hint">{vibes.length > 0 ? `${vibes.length} chosen` : 'Tap to choose'}</span>}
+          </div>
           <div className="bp__vibes">
-            {p.vibes.map((v) => <span key={v} className="bp__vibe"><VibeIcon vibe={v} size={22} /><span>{v}</span></span>)}
+            {vibeChoices.map((v) => {
+              const picked = vibes.includes(v);
+              return (
+                <button key={v} type="button" className={`bp__vibe${picked ? ' bp__vibe--picked' : ''}`} disabled={!pickable}
+                  role={pickable ? 'checkbox' : undefined} aria-checked={pickable ? picked : undefined} aria-label={v}
+                  onClick={() => togglePick('vibes', v)}>
+                  <VibeIcon vibe={v} size={22} /><span>{v}</span>
+                </button>
+              );
+            })}
           </div>
         </>
       )}
@@ -379,8 +422,9 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
       ) : null}
 
       {(budgetMin > 0 || budgetMax > 0) && (
-        <div className="bp__card">
-          <h3>Budget details</h3>
+        // Own profile: tapping the card opens the editor, as in the app; the pencil's click bubbles here too.
+        <div className={`bp__card${own && onEdit ? ' bp__card--tap' : ''}`} onClick={own ? onEdit : undefined}>
+          <h3>Budget details{own && onEdit && <button className="cp__pencil" aria-label="Edit budget"><Icon name="pencil" size={14} /></button>}</h3>
           <div className="bp__split">
             <div>
               <span className="bp__label">Starting from</span>

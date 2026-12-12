@@ -4,7 +4,7 @@
 // video or text-only story with text, stickers, @mentions, drawing, a filter
 // and a song, shared with everyone or Close Friends. Saves the same layout JSON
 // the apps read.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   getStoryAudience, searchStoryMusic, setCloseFriends, uploadImage, uploadStory, uploadStoryVideo, type StoryAudienceMember,
@@ -14,7 +14,8 @@ import {
   arrowHead, clockNow, dateNow, fitPhoto, keepInClip, newId, pathFromPoints, strokeHit, strokeWidthFor,
   type BrushId, type FilterId, type Layer, type Placement, type Point, type StickerLayer, type StoryLayout, type Stroke, type TextBg, type TextLayer, type Track,
 } from '@/lib/matchr/story';
-import { LayerContent, StoryCanvas, placed, useCanvasScale } from '@/components/portal/story/StoryCanvas';
+import { LayerContent, StoryCanvas, TEXT_WRAP, placed, textLayerStyle, useCanvasScale } from '@/components/portal/story/StoryCanvas';
+import { StoryIcon, type StoryIconName } from '@/components/portal/story/storyIcons';
 import { CameraModal } from '@/components/portal/story/CameraModal';
 import { saveStory } from '@/components/portal/story/renderStory';
 import { showAlert } from '@/components/portal/dialogs';
@@ -29,7 +30,6 @@ const DEFAULT_TEXT: Omit<TextLayer, 'id' | 'text'> = {
   type: 'text', font: 'classic', color: '#FFFFFF', bg: 'none', align: 'center', size: 76,
   x: CANVAS_W / 2, y: CANVAS_H / 2, scale: 1, rotation: 0,
 };
-const BGS: TextBg[] = ['none', 'solid', 'soft'];
 const CENTRE = { x: CANVAS_W / 2, y: CANVAS_H / 2, scale: 1, rotation: 0 };
 
 type Draft = { file: File; uri: string; video: boolean; width: number; height: number; durationMs: number | null };
@@ -59,17 +59,6 @@ async function readDraft(file: File): Promise<Draft> {
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-function Swatches({ value, onPick }: { value: string; onPick: (c: string) => void }) {
-  return (
-    <div className="row wrap" style={{ gap: 6 }}>
-      {PALETTE.map((c) => (
-        <button key={c} aria-label={`Colour ${c}`} aria-pressed={value === c} onClick={() => onPick(c)}
-          style={{ width: 26, height: 26, borderRadius: '50%', background: c, border: value === c ? '3px solid var(--accent)' : '1px solid #555', cursor: 'pointer' }} />
-      ))}
-    </div>
-  );
-}
 
 function MusicPicker({ onPick, onClose }: { onPick: (t: Track) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
@@ -211,6 +200,39 @@ function StickerModal({ onSticker, onText, onMention, onMusic, onClose }: {
   );
 }
 
+const NEXT_ALIGN = { center: 'left', left: 'right', right: 'center' } as const;
+const NEXT_BG: Record<TextBg, TextBg> = { none: 'solid', solid: 'soft', soft: 'none' };
+const MIN_TEXT = 36;
+const MAX_TEXT = 200;
+const CLOSE_FRIENDS_GREEN = '#1DB954';
+const ALIGN_ICON = { left: 'alignLeft', center: 'alignCenter', right: 'alignRight' } as const;
+
+type Mode = 'idle' | 'draw' | 'filters' | 'music';
+
+/** A frosted round button, the app's ToolButton. */
+function Tool({ icon, label, onClick, disabled, busy }: { icon: StoryIconName; label: string; onClick: () => void; disabled?: boolean; busy?: boolean }) {
+  return (
+    <button className="se-tool" aria-label={label} title={label} onClick={onClick} disabled={disabled}>
+      {busy ? <Spinner small /> : <StoryIcon name={icon} size={22} />}
+    </button>
+  );
+}
+
+function PaletteRow({ value, onPick }: { value: string; onPick: (c: string) => void }) {
+  return (
+    <div className="se-palette">
+      {PALETTE.map((c) => (
+        <button key={c} aria-label={`Colour ${c}`} aria-pressed={value === c} onClick={() => onPick(c)} style={{ background: c }} />
+      ))}
+    </div>
+  );
+}
+
+/** The app's VerticalSlider: 0 at the bottom, 1 at the top. */
+function VSlider({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+  return <input className="se-vslider" type="range" aria-label={label} min={0} max={1} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} />;
+}
+
 export default function NewStoryPage() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -218,14 +240,22 @@ export default function NewStoryPage() {
   const [layout, setLayout] = useState<StoryLayout>({ v: 1, bg: { kind: 'gradient', colors: GRADIENTS[0] }, photo: null, strokes: [], layers: [], music: null, videoMuted: false });
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  const [mode, setMode] = useState<Mode>('idle');
   const [posting, setPosting] = useState<false | 'all' | 'close_friends'>(false);
   const [saving, setSaving] = useState(false);
   const [closeFriends, setCloseFriendsCount] = useState<number | null>(null);
   const { ref: stageRef, k } = useCanvasScale();
-  const drag = useRef<{ id: string; x: number; y: number; px: number; py: number } | null>(null);
+  const drag = useRef<{ id: string; x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [overTrash, setOverTrash] = useState(false);
+  const trashRef = useRef<HTMLDivElement>(null);
+
+  // Text being typed (the app's TextComposer); the layer itself hides while it is open.
+  const [editing, setEditing] = useState<TextLayer | null>(null);
+  const [showColors, setShowColors] = useState(false);
+  const lastText = useRef<Omit<TextLayer, 'id' | 'text'>>(DEFAULT_TEXT);
 
   // Drawing
-  const [drawing, setDrawing] = useState(false);
   const [brush, setBrush] = useState<BrushId | 'eraser'>('pen');
   const [drawColor, setDrawColor] = useState('#FFFFFF');
   const [drawSize, setDrawSize] = useState(0.2);
@@ -270,13 +300,38 @@ export default function NewStoryPage() {
 
   const updateLayer = (id: string, change: Partial<Layer>) =>
     setLayout((l) => ({ ...l, layers: l.layers.map((x) => (x.id === id ? ({ ...x, ...change } as Layer) : x)) }));
+  const removeLayer = (id: string) => {
+    setLayout((l) => ({ ...l, layers: l.layers.filter((x) => x.id !== id), music: l.layers.find((x) => x.id === id)?.type === 'music' ? null : l.music }));
+    setSelected(null);
+  };
 
   const addLayer = (layer: Layer) => {
     setLayout((l) => ({ ...l, layers: [...l.layers, layer] }));
     setSelected(layer.id);
     setPanel(null);
   };
-  const addText = (prefix = '') => addLayer({ ...DEFAULT_TEXT, id: newId(), text: prefix || 'Tap to edit' });
+  // A sticker's #hashtag and location are text in the app's bold boxed style.
+  const startText = (prefix = '', sticker = false) => {
+    const base = sticker ? { ...DEFAULT_TEXT, font: 'strong' as const, bg: 'solid' as const, color: '#FFFFFF' } : lastText.current;
+    setPanel(null);
+    setSelected(null);
+    setShowColors(false);
+    setEditing({ ...base, x: CANVAS_W / 2, y: CANVAS_H / 2, scale: 1, rotation: 0, id: newId(), text: prefix });
+  };
+  const finishText = () => {
+    if (!editing) return;
+    const { id, text: _t, x: _x, y: _y, scale: _s, rotation: _r, ...style } = editing;
+    void _t; void _x; void _y; void _s; void _r;
+    lastText.current = { ...DEFAULT_TEXT, ...style };
+    setLayout((l) => {
+      const others = l.layers.filter((x) => x.id !== id);
+      if (!editing.text.trim()) return { ...l, layers: others };
+      return l.layers.some((x) => x.id === id)
+        ? { ...l, layers: l.layers.map((x) => (x.id === id ? editing : x)) }
+        : { ...l, layers: [...l.layers, editing] };
+    });
+    setEditing(null);
+  };
   const addSticker = (kind: StickerLayer['kind'], text: string) =>
     addLayer({ ...CENTRE, id: newId(), type: 'sticker', kind, text, size: kind === 'emoji' ? 180 : 84 });
   const addMention = (p: StoryAudienceMember) =>
@@ -293,6 +348,13 @@ export default function NewStoryPage() {
     }));
     setClipPlaying(false);
     setPanel(null);
+    setMode('music');
+  };
+  const removeSong = () => {
+    clipAudio.current?.pause();
+    setClipPlaying(false);
+    setLayout((l) => ({ ...l, music: null, layers: l.layers.filter((x) => x.type !== 'music') }));
+    setMode('idle');
   };
   const setClipStart = (start: number) => {
     setLayout((l) => (l.music ? { ...l, music: { ...l.music, start } } : l));
@@ -306,21 +368,50 @@ export default function NewStoryPage() {
     setClipPlaying(!clipPlaying);
   };
 
-  // ─── Moving layers ─────────────────────────────────────────────
+  // The app's cycleBackground: blur (photos only), then the gradients.
+  const cycleBackground = () => setLayout((l) => {
+    const options = [
+      ...(l.photo && !draft?.video ? [{ kind: 'blur' as const }] : []),
+      ...[...(draft?.video ? [VIDEO_BG] : []), ...GRADIENTS].map((colors) => ({ kind: 'gradient' as const, colors })),
+    ];
+    const i = options.findIndex((o) => o.kind === l.bg.kind && (o.kind === 'blur' || (l.bg.kind === 'gradient' && o.colors[0] === l.bg.colors[0])));
+    return { ...l, bg: options[(i + 1) % options.length] };
+  });
 
+  // ─── Moving layers: drag to move, drop on the bin to delete, tap text to edit ───
+
+  const overBin = (e: ReactPointerEvent) => {
+    const r = trashRef.current?.getBoundingClientRect();
+    return !!r && Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 44;
+  };
   const onPointerDown = (e: ReactPointerEvent, l: Layer) => {
     e.stopPropagation();
     setSelected(l.id);
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    drag.current = { id: l.id, x: l.x, y: l.y, px: e.clientX, py: e.clientY };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    drag.current = { id: l.id, x: l.x, y: l.y, px: e.clientX, py: e.clientY, moved: false };
   };
   const onPointerMove = (e: ReactPointerEvent) => {
     const d = drag.current;
     if (!d || !k) return;
+    if (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) < 5) return;
+    if (!d.moved) { d.moved = true; setDragging(true); }
+    setOverTrash(overBin(e));
     updateLayer(d.id, {
       x: Math.min(CANVAS_W, Math.max(0, d.x + (e.clientX - d.px) / k)),
       y: Math.min(CANVAS_H, Math.max(0, d.y + (e.clientY - d.py) / k)),
     });
+  };
+  const onPointerUp = (e: ReactPointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    setDragging(false);
+    setOverTrash(false);
+    if (!d) return;
+    if (d.moved) { if (overBin(e)) removeLayer(d.id); return; }
+    const l = layout.layers.find((x) => x.id === d.id);
+    if (l?.type === 'text') { setSelected(null); setShowColors(false); setEditing(l); }
+    // Tapping the music sticker switches its look, as on Instagram.
+    if (l?.type === 'music') updateLayer(l.id, { style: l.style === 'card' ? 'mini' : 'card' });
   };
 
   // ─── Drawing (the app's drawGesture) ───────────────────────────
@@ -418,151 +509,202 @@ export default function NewStoryPage() {
     ]);
   };
 
+  // Close Friends: tap shares, a long press (or right click) edits the list, as in the app.
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const cfDown = () => { held.current = false; holdTimer.current = setTimeout(() => { held.current = true; setPanel('friends'); }, 500); };
+  const cfCancel = () => { if (holdTimer.current) clearTimeout(holdTimer.current); };
+  const cfClick = () => {
+    if (held.current) return;
+    if (closeFriends === 0) setPanel('friendsShare'); else post('close_friends');
+  };
+
   const music = layout.music;
+  const photo = layout.photo;
+  const idle = mode === 'idle' && !editing;
+  const filterPasses = (f: FilterId) => FILTERS[f].passes;
 
   return (
-    <main className="page story-editor" style={{ maxWidth: 1000 }}>
-      <div className="page__head">
-        <button className="icon-btn" onClick={close} aria-label="Close"><Icon name="close" /></button>
-        <h1 className="page__title grow">New story</h1>
-      </div>
+    <main className="se">
       <input ref={fileRef} type="file" accept={ACCEPT} hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-      <div className="row wrap" style={{ alignItems: 'flex-start', gap: 24 }}>
-        <div ref={stageRef} className="story-editor__stage" style={{ width: 'min(100%, 380px)', borderRadius: 16, overflow: 'hidden', position: 'relative', touchAction: 'none', cursor: drawing ? 'crosshair' : undefined }}
-          onPointerDown={drawing ? drawDown : () => setSelected(null)}
-          onPointerMove={drawing ? drawMove : onPointerMove}
-          onPointerUp={drawing ? drawUp : () => { drag.current = null; }}
-          onPointerCancel={drawing ? drawUp : () => { drag.current = null; }}>
+      <div className="se-frame">
+        <div ref={stageRef} className="se-stage" style={{ cursor: mode === 'draw' ? 'crosshair' : undefined }}
+          onPointerDown={mode === 'draw' ? drawDown : undefined}
+          onPointerMove={mode === 'draw' ? drawMove : onPointerMove}
+          onPointerUp={mode === 'draw' ? drawUp : onPointerUp}
+          onPointerCancel={mode === 'draw' ? drawUp : onPointerUp}
+          // Tapping the background starts text, as in the app; with a layer picked it just lets go.
+          onClick={() => { if (!idle) return; if (selected) setSelected(null); else startText(); }}>
           <StoryCanvas layout={live ? { ...layout, strokes: [...layout.strokes, live] } : layout} mediaUri={draft?.uri ?? null} video={draft?.video} hideLayers>
-            {layout.layers.map((l) => (
-              <div key={l.id} style={{ ...placed(l), cursor: 'grab', pointerEvents: drawing ? 'none' : undefined, outline: l.id === selected ? `${3 / (k || 1)}px dashed #fff` : undefined, outlineOffset: 8 }}
-                onPointerDown={(e) => onPointerDown(e, l)} onClick={(e) => e.stopPropagation()}>
+            {layout.layers.map((l) => l.id === editing?.id ? null : (
+              <div key={l.id} style={{ ...placed(l), cursor: 'grab', pointerEvents: idle ? undefined : 'none', outline: l.id === selected && !dragging ? `${3 / (k || 1)}px dashed rgba(255,255,255,0.8)` : undefined, outlineOffset: 8 }}
+                onPointerDown={(e) => onPointerDown(e, l)} onClick={(e) => e.stopPropagation()}
+                // shortcut: no pinch or two-finger rotate on the web; the wheel and the picked-layer bar do it.
+                onWheel={(e) => updateLayer(l.id, { scale: Math.min(4, Math.max(0.3, l.scale * (e.deltaY < 0 ? 1.08 : 0.92))) })}>
                 <LayerContent layer={l} music={music} />
               </div>
             ))}
           </StoryCanvas>
         </div>
 
-        <div className="stack grow story-editor__tools" style={{ minWidth: 260 }}>
-          {drawing ? (
-            <div className="card stack">
-              <div className="row wrap">
-                {BRUSH_ORDER.map((b) => <button key={b} className="chip" aria-pressed={brush === b} onClick={() => setBrush(b)}>{BRUSHES[b].label}</button>)}
-                <button className="chip" aria-pressed={brush === 'eraser'} onClick={() => setBrush('eraser')}>Eraser</button>
-              </div>
-              {brush !== 'eraser' && <Swatches value={drawColor} onPick={setDrawColor} />}
-              <label className="field">
-                <span>Size</span>
-                <input type="range" min={0} max={1} step={0.05} value={drawSize} onChange={(e) => setDrawSize(Number(e.target.value))} />
-              </label>
-              <div className="row wrap">
-                <button className="btn btn--outline btn--sm" disabled={!history.length} onClick={undoDraw}><Icon name="rotateLeft" size={16} /> Undo</button>
-                <button className="btn btn--primary btn--sm" onClick={() => setDrawing(false)}>Done</button>
-              </div>
-              <p className="small muted">Draw on the story with your mouse or finger.</p>
+        {!photo && !layout.layers.length && !editing && mode === 'idle' && <p className="se-placeholder">Tap to type</p>}
+
+        {dragging && <div ref={trashRef} className={`se-trash${overTrash ? ' se-trash--on' : ''}`}><StoryIcon name="close" size={22} /></div>}
+
+        {/* ── Close, and the tools down the right side ── */}
+        {idle && !dragging && (
+          <>
+            <div className="se-close"><Tool icon="close" label="Close" onClick={close} disabled={!!posting} /></div>
+            <div className="se-tools">
+              <Tool icon="gallery" label={draft ? 'Change photo or video' : 'Add a photo or video'} onClick={() => fileRef.current?.click()} disabled={!!posting} />
+              <Tool icon="camera" label="Camera" onClick={() => setPanel('camera')} disabled={!!posting} />
+              <Tool icon="text" label="Text" onClick={() => startText()} />
+              <Tool icon="stickers" label="Stickers" onClick={() => setPanel('stickers')} />
+              <Tool icon="music" label="Music" onClick={() => (music ? setMode('music') : setPanel('music'))} />
+              {photo && draft && <Tool icon="filters" label="Filters" onClick={() => { setSelected(null); setMode('filters'); }} />}
+              <Tool icon="draw" label="Draw" onClick={() => { setSelected(null); setMode('draw'); }} />
+              <Tool icon="background" label="Background" onClick={cycleBackground} />
+              {draft?.video && !music && (
+                <Tool icon={layout.videoMuted ? 'soundOff' : 'soundOn'} label={layout.videoMuted ? 'Turn sound on' : 'Mute video'} onClick={() => setLayout((l) => ({ ...l, videoMuted: !l.videoMuted }))} />
+              )}
+              {!isEmpty && <Tool icon="save" label="Save" onClick={save} disabled={saving} busy={saving} />}
             </div>
-          ) : (
-            <>
-              <div className="row wrap">
-                <button className="btn btn--outline btn--sm" onClick={() => setPanel('camera')}><Icon name="video" size={16} /> Camera</button>
-                <button className="btn btn--outline btn--sm" onClick={() => fileRef.current?.click()}><Icon name="image" size={16} /> {draft ? 'Change photo/video' : 'Upload'}</button>
-                <button className="btn btn--outline btn--sm" onClick={() => addText()}>Aa Text</button>
-                <button className="btn btn--outline btn--sm" onClick={() => setPanel('stickers')}>☺ Stickers</button>
-                <button className="btn btn--outline btn--sm" onClick={() => { setSelected(null); setDrawing(true); }}><Icon name="pencil" size={16} /> Draw</button>
-                {!draft && (
-                  <button className="btn btn--outline btn--sm" onClick={() => setLayout((l) => {
-                    // A text-only story cycles through the app's gradients.
-                    const i = l.bg.kind === 'gradient' ? GRADIENTS.findIndex((g) => g[0] === (l.bg as { colors: [string, string] }).colors[0]) : -1;
-                    return { ...l, bg: { kind: 'gradient', colors: GRADIENTS[(i + 1) % GRADIENTS.length] } };
-                  })}>Background colour</button>
-                )}
-                <button className="btn btn--outline btn--sm" onClick={() => setPanel('music')}><Icon name="music" size={16} /> {music ? 'Change song' : 'Music'}</button>
-                {music && <button className="btn btn--ghost btn--sm" onClick={() => { clipAudio.current?.pause(); setClipPlaying(false); setLayout((l) => ({ ...l, music: null, layers: l.layers.filter((x) => x.type !== 'music') })); }}>Remove song</button>}
-                {draft?.video && !music && (
-                  <button className="btn btn--ghost btn--sm" onClick={() => setLayout((l) => ({ ...l, videoMuted: !l.videoMuted }))}>{layout.videoMuted ? <><Icon name="mute" size={16} /> Sound off</> : <><Icon name="volume" size={16} /> Sound on</>}</button>
-                )}
+          </>
+        )}
+
+        {/* A picked sticker or text: size, turn and delete without pinching. */}
+        {idle && sel && !dragging && (
+          <div className="se-layerbar" onClick={(e) => e.stopPropagation()}>
+            <button aria-label="Smaller" onClick={() => updateLayer(sel.id, { scale: Math.max(0.3, sel.scale - 0.15) })}>−</button>
+            <button aria-label="Bigger" onClick={() => updateLayer(sel.id, { scale: Math.min(4, sel.scale + 0.15) })}>+</button>
+            <button aria-label="Rotate left" onClick={() => updateLayer(sel.id, { rotation: sel.rotation - Math.PI / 24 })}><Icon name="rotateLeft" size={18} /></button>
+            <button aria-label="Rotate right" onClick={() => updateLayer(sel.id, { rotation: sel.rotation + Math.PI / 24 })}><Icon name="rotateRight" size={18} /></button>
+            <button aria-label="Delete" className="se-layerbar__del" onClick={() => removeLayer(sel.id)}><StoryIcon name="close" size={16} /></button>
+          </div>
+        )}
+
+        {/* ── Draw tools ── */}
+        {mode === 'draw' && !live && (
+          <>
+            <div className="se-topbar">
+              <Tool icon="undo" label="Undo" onClick={undoDraw} disabled={!history.length} />
+              <div className="se-brushes">
+                {BRUSH_ORDER.map((b) => (
+                  <button key={b} className="se-brush" aria-label={BRUSHES[b].label} aria-pressed={brush === b} onClick={() => setBrush(b)}><StoryIcon name={BRUSHES[b].icon} size={19} /></button>
+                ))}
+                <button className="se-brush" aria-label="Eraser" aria-pressed={brush === 'eraser'} onClick={() => setBrush('eraser')}><StoryIcon name="eraser" size={19} /></button>
               </div>
+              <button className="se-done" onClick={() => setMode('idle')}>Done</button>
+            </div>
+            <div className="se-side"><VSlider label="Brush size" value={drawSize} onChange={setDrawSize} /></div>
+            {brush !== 'eraser' && <div className="se-bottomrow"><PaletteRow value={drawColor} onPick={setDrawColor} /></div>}
+          </>
+        )}
 
-              {music && (
-                <div className="field">
-                  <span>Song clip: {clock(music.start)}–{clock(music.start + MUSIC_CLIP_SECONDS)}</span>
-                  <div className="row">
-                    <button className="icon-btn" aria-label={clipPlaying ? 'Pause clip' : 'Play clip'} onClick={toggleClip}><Icon name={clipPlaying ? 'pause' : 'play'} size={14} filled={!clipPlaying} /></button>
-                    <input className="grow" type="range" aria-label="Song clip start" min={0} max={MAX_CLIP_START} step={0.5} value={music.start} onChange={(e) => setClipStart(Number(e.target.value))} />
-                  </div>
-                  <audio ref={clipAudio} src={music.preview} onTimeUpdate={(e) => keepInClip(e.currentTarget, music.start)} onPause={() => setClipPlaying(false)} />
-                </div>
-              )}
+        {/* ── Filters ── */}
+        {mode === 'filters' && photo && draft && (
+          <>
+            <div className="se-topbar"><span className="grow" /><button className="se-done" onClick={() => setMode('idle')}>Done</button></div>
+            <div className="se-bottomrow se-filters">
+              {FILTER_ORDER.map((f) => {
+                const on = photo.filter === f;
+                const set = () => setLayout((l) => ({ ...l, photo: l.photo ? { ...l.photo, filter: f } : l.photo }));
+                // One video per thumbnail would be too heavy; names only, as in the app.
+                if (draft.video) return <button key={f} className="se-filterchip" aria-pressed={on} onClick={set}>{FILTERS[f].label}</button>;
+                return (
+                  <button key={f} className="se-filter" aria-pressed={on} onClick={set}>
+                    <span className="se-filter__thumb">
+                      <img src={draft.uri} alt="" />
+                      {filterPasses(f).map((p, i) => <i key={i} style={{ background: p.color, opacity: p.opacity, mixBlendMode: p.blend as CSSProperties['mixBlendMode'] }} />)}
+                    </span>
+                    {FILTERS[f].label}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
 
-              {draft && !draft.video && layout.photo && (
-                <div className="field">
-                  <span>Filter</span>
-                  <div className="row wrap">
-                    {FILTER_ORDER.map((f: FilterId) => (
-                      <button key={f} className="chip" aria-pressed={layout.photo!.filter === f}
-                        onClick={() => setLayout((l) => ({ ...l, photo: l.photo ? { ...l.photo, filter: f } : l.photo }))}>{FILTERS[f].label}</button>
-                    ))}
-                  </div>
-                </div>
-              )}
+        {/* ── Music: which 15 seconds play ── */}
+        {mode === 'music' && music && (
+          <div className="se-music">
+            <div className="se-music__head">
+              <button className="se-music__play" aria-label={clipPlaying ? 'Pause clip' : 'Play clip'} onClick={toggleClip}><Icon name={clipPlaying ? 'pause' : 'play'} size={14} filled={!clipPlaying} /></button>
+              <span className="ellipsis">{music.title} · <span className="se-music__artist">{music.artist}</span></span>
+            </div>
+            <div className="se-music__clip">
+              <input type="range" aria-label="Song clip start" min={0} max={MAX_CLIP_START} step={0.5} value={music.start} onChange={(e) => setClipStart(Number(e.target.value))} />
+              <span>{clock(music.start)}–{clock(music.start + MUSIC_CLIP_SECONDS)}</span>
+            </div>
+            <div className="se-music__actions">
+              <button className="se-music__remove" onClick={removeSong}>Remove</button>
+              <button onClick={() => setPanel('music')}>Change song</button>
+              <button className="se-music__done" onClick={() => { clipAudio.current?.pause(); setClipPlaying(false); setMode('idle'); }}>Done</button>
+            </div>
+            <audio ref={clipAudio} src={music.preview} onTimeUpdate={(e) => keepInClip(e.currentTarget, music.start)} onPause={() => setClipPlaying(false)} />
+          </div>
+        )}
 
-              {sel && (
-                <div className="card stack">
-                  {sel.type === 'text' && (
-                    <>
-                      <textarea className="textarea" style={{ minHeight: 70 }} aria-label="Story text" value={sel.text} autoFocus
-                        onChange={(e) => updateLayer(sel.id, { text: e.target.value })} />
-                      <div className="row wrap">
-                        {FONT_ORDER.map((f) => (
-                          <button key={f} className="chip" aria-pressed={sel.font === f} style={{ fontFamily: FONTS[f].family }} onClick={() => updateLayer(sel.id, { font: f })}>{FONTS[f].label}</button>
-                        ))}
-                      </div>
-                      <Swatches value={sel.color} onPick={(c) => updateLayer(sel.id, { color: c })} />
-                      <div className="row wrap">
-                        <button className="btn btn--outline btn--sm" onClick={() => updateLayer(sel.id, { bg: BGS[(BGS.indexOf(sel.bg) + 1) % BGS.length] })}>Background: {sel.bg}</button>
-                        {(['left', 'center', 'right'] as const).map((a) => (
-                          <button key={a} className="chip" aria-pressed={sel.align === a} onClick={() => updateLayer(sel.id, { align: a })}>{a}</button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {sel.type === 'music' && (
-                    <button className="btn btn--outline btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => updateLayer(sel.id, { style: sel.style === 'card' ? 'mini' : 'card' })}>
-                      Sticker: {sel.style === 'card' ? 'Card' : 'Mini'}
+        {/* ── Text (the app's TextComposer) ── */}
+        {editing && (
+          <div className="se-compose" onClick={finishText}>
+            <div className="se-topbar" onClick={(e) => e.stopPropagation()}>
+              <button className="se-tbtn" aria-label={`Align ${NEXT_ALIGN[editing.align]}`} onClick={() => setEditing({ ...editing, align: NEXT_ALIGN[editing.align] })}>
+                <StoryIcon name={ALIGN_ICON[editing.align]} size={26} />
+              </button>
+              <button className="se-tbtn" aria-label={showColors ? 'Show fonts' : 'Show colours'} onClick={() => setShowColors((v) => !v)}>
+                {showColors ? <span className="se-aa">Aa</span> : <span className="se-wheel" />}
+              </button>
+              <button className="se-tbtn" aria-label="Text background" onClick={() => setEditing({ ...editing, bg: NEXT_BG[editing.bg] })}>
+                <span className={`se-bgicon se-bgicon--${editing.bg}`}>A</span>
+              </button>
+              <span className="grow" />
+              <button className="se-done" onClick={finishText}>Done</button>
+            </div>
+            <div className="se-side" onClick={(e) => e.stopPropagation()}>
+              <VSlider label="Text size" value={(editing.size - MIN_TEXT) / (MAX_TEXT - MIN_TEXT)} onChange={(v) => setEditing({ ...editing, size: Math.round(MIN_TEXT + v * (MAX_TEXT - MIN_TEXT)) })} />
+            </div>
+            {/* zoom draws the textarea at the story's own size, so it reads as it will post. */}
+            <div className="se-input" style={{ zoom: k || 1 }} onClick={(e) => e.stopPropagation()}>
+              <textarea autoFocus value={editing.text} maxLength={500} placeholder="Type something…" aria-label="Story text"
+                rows={Math.max(1, editing.text.split('\n').length)}
+                style={{ ...textLayerStyle(editing), background: textLayerStyle(editing).background ?? 'transparent', width: TEXT_WRAP, caretColor: editing.color === '#FFFFFF' ? '#FF6B2B' : editing.color }}
+                onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+            </div>
+            <div className="se-bottomrow" onClick={(e) => e.stopPropagation()}>
+              {showColors ? <PaletteRow value={editing.color} onPick={(c) => setEditing({ ...editing, color: c })} /> : (
+                <div className="se-fonts">
+                  {FONT_ORDER.map((f) => (
+                    <button key={f} className="se-font" aria-pressed={editing.font === f} onClick={() => setEditing({ ...editing, font: f })}
+                      style={{ fontFamily: FONTS[f].family, fontWeight: Number(FONTS[f].weight), fontStyle: FONTS[f].italic ? 'italic' : undefined, textTransform: FONTS[f].upper ? 'uppercase' : undefined }}>
+                      {FONTS[f].label}
                     </button>
-                  )}
-                  <div className="row wrap">
-                    <button className="btn btn--outline btn--sm" onClick={() => updateLayer(sel.id, { scale: Math.max(0.3, sel.scale - 0.15) })}>Smaller</button>
-                    <button className="btn btn--outline btn--sm" onClick={() => updateLayer(sel.id, { scale: Math.min(4, sel.scale + 0.15) })}>Bigger</button>
-                    <button className="btn btn--outline btn--sm" onClick={() => updateLayer(sel.id, { rotation: sel.rotation - Math.PI / 24 })} aria-label="Rotate left"><Icon name="rotateLeft" size={16} /></button>
-                    <button className="btn btn--outline btn--sm" onClick={() => updateLayer(sel.id, { rotation: sel.rotation + Math.PI / 24 })} aria-label="Rotate right"><Icon name="rotateRight" size={16} /></button>
-                    <button className="btn btn--ghost btn--sm danger-text" onClick={() => {
-                      setLayout((l) => ({ ...l, layers: l.layers.filter((x) => x.id !== sel.id), music: sel.type === 'music' ? null : l.music }));
-                      setSelected(null);
-                    }}>Delete</button>
-                  </div>
+                  ))}
                 </div>
               )}
-              <p className="small muted">Drag text and stickers on the story to move them.</p>
-
-              <div className="row wrap" style={{ marginTop: 8 }}>
-                <button className="btn btn--primary" disabled={isEmpty || !!posting} onClick={() => post('all')}>{posting === 'all' ? <Spinner small /> : 'Share to your story'}</button>
-                {/* With nobody on the list yet, picking them comes first (as the app). */}
-                <button className="btn btn--outline" disabled={isEmpty || !!posting} onClick={() => (closeFriends === 0 ? setPanel('friendsShare') : post('close_friends'))}>
-                  {posting === 'close_friends' ? <Spinner small /> : 'Close Friends'}
-                </button>
-                <button className="btn btn--ghost btn--sm" onClick={() => setPanel('friends')}>Edit Close Friends</button>
-                <button className="btn btn--ghost btn--sm" disabled={isEmpty || saving} onClick={save}>{saving ? <Spinner small /> : 'Save'}</button>
-              </div>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* ── Share ── */}
+      <div className="se-bar" style={{ visibility: idle && !dragging ? undefined : 'hidden' }}>
+        <button className="se-cf" disabled={isEmpty || !!posting} onClick={cfClick}
+          onPointerDown={cfDown} onPointerUp={cfCancel} onPointerLeave={cfCancel}
+          onContextMenu={(e) => { e.preventDefault(); cfCancel(); setPanel('friends'); }}
+          aria-label="Share to Close Friends" title="Hold or right-click to edit your Close Friends">
+          {posting === 'close_friends' ? <Spinner small /> : <><span className="se-cf__star" style={{ background: CLOSE_FRIENDS_GREEN }}><StoryIcon name="star" size={13} /></span>Close Friends</>}
+        </button>
+        <button className="se-share" disabled={isEmpty || !!posting} onClick={() => post('all')} aria-label="Share to your story">
+          {posting === 'all' ? <Spinner small /> : <>Your story<span className="se-share__arrow"><StoryIcon name="next" size={18} /></span></>}
+        </button>
+      </div>
+
       {panel === 'camera' && <CameraModal onCapture={(f, ms) => { setPanel(null); pick(f, ms); }} onClose={() => setPanel(null)} />}
       {panel === 'music' && <MusicPicker onPick={pickSong} onClose={() => setPanel(null)} />}
       {panel === 'mention' && <MentionModal onPick={addMention} onClose={() => setPanel(null)} />}
       {panel === 'stickers' && (
-        <StickerModal onSticker={addSticker} onText={addText} onMention={() => setPanel('mention')} onMusic={() => setPanel('music')} onClose={() => setPanel(null)} />
+        <StickerModal onSticker={addSticker} onText={(prefix) => startText(prefix, true)} onMention={() => setPanel('mention')} onMusic={() => setPanel('music')} onClose={() => setPanel(null)} />
       )}
       {(panel === 'friends' || panel === 'friendsShare') && (
         <CloseFriendsModal onClose={() => setPanel(null)} onSaved={(ids) => {
