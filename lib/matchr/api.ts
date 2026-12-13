@@ -125,8 +125,21 @@ export function getProfileById(userId: string) {
   return api.get<AnyProfile>(`/api/profiles/${userId}`, { ttlMs: 60_000 });
 }
 
+export const cleanInstagram = (handle?: string | null) => (handle ?? '').trim().replace(/^@/, '').toLowerCase();
+
+// Each sync is a paid scrape, so onboarding and the profile page share one that is still running.
+const instagramSyncs = new Map<string, Promise<AnyProfile>>();
+
+/** Fetches the account's numbers from Instagram and saves them with the handle. Can take a minute or two. */
 export function syncInstagram(instagram_handle: string) {
-  return api.post<AnyProfile>('/api/profiles/sync-instagram', { instagram_handle });
+  const handle = cleanInstagram(instagram_handle);
+  let sync = instagramSyncs.get(handle);
+  if (!sync) {
+    sync = api.post<AnyProfile>('/api/profiles/sync-instagram', { instagram_handle: handle }, { timeoutMs: 180_000 })
+      .finally(() => instagramSyncs.delete(handle));
+    instagramSyncs.set(handle, sync);
+  }
+  return sync;
 }
 
 // ─── Feed ─────────────────────────────────────────────────────────

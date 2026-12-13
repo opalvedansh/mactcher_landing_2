@@ -85,8 +85,7 @@ async function getToken(): Promise<string | null> {
 }
 
 // ─── Fetch wrapper with timeout ────────────────────────────────────
-export async function fetchWithTimeout(url: string, options: RequestInit = {}) {
-  const timeoutMs = 15000; // 15 seconds
+export async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 15_000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -110,6 +109,7 @@ export async function fetchWithTimeout(url: string, options: RequestInit = {}) {
 async function request<T>(
   path: string,
   options: RequestInit = {},
+  timeoutMs?: number,
 ): Promise<T> {
   const token = await getToken();
 
@@ -124,7 +124,7 @@ async function request<T>(
   const res = await fetchWithTimeout(`${BASE_URL}${path}`, {
     ...options,
     headers,
-  });
+  }, timeoutMs);
 
   // Parse body regardless of status
   let body: any = null;
@@ -213,7 +213,7 @@ async function get<T>(path: string, opts: { ttlMs?: number; force?: boolean } = 
  * `invalidates` (path prefixes) to clear only those. High-frequency writes
  * such as swipes use it, so they don't keep every other cache cold.
  */
-function mutate<T>(path: string, options: RequestInit, invalidates?: string[]): Promise<T> {
+function mutate<T>(path: string, options: RequestInit, { invalidates, timeoutMs }: WriteOpts): Promise<T> {
   if (invalidates) {
     for (const prefix of invalidates) {
       invalidate(prefix);
@@ -223,17 +223,17 @@ function mutate<T>(path: string, options: RequestInit, invalidates?: string[]): 
     responseCache.clear();
     inFlight.clear();
   }
-  return request<T>(path, options);
+  return request<T>(path, options, timeoutMs);
 }
 
-type WriteOpts = { invalidates?: string[] };
+type WriteOpts = { invalidates?: string[]; timeoutMs?: number };
 
 // ─── Convenience helpers ──────────────────────────────────────────
 export const api = {
   get,
-  post:   <T>(path: string, body: unknown, opts: WriteOpts = {}) => mutate<T>(path, { method: 'POST',   body: JSON.stringify(body) }, opts.invalidates),
-  put:    <T>(path: string, body: unknown, opts: WriteOpts = {}) => mutate<T>(path, { method: 'PUT',    body: JSON.stringify(body) }, opts.invalidates),
-  delete: <T>(path: string, opts: WriteOpts = {})                => mutate<T>(path, { method: 'DELETE' }, opts.invalidates),
+  post:   <T>(path: string, body: unknown, opts: WriteOpts = {}) => mutate<T>(path, { method: 'POST',   body: JSON.stringify(body) }, opts),
+  put:    <T>(path: string, body: unknown, opts: WriteOpts = {}) => mutate<T>(path, { method: 'PUT',    body: JSON.stringify(body) }, opts),
+  delete: <T>(path: string, opts: WriteOpts = {})                => mutate<T>(path, { method: 'DELETE' }, opts),
 };
 
 export default api;

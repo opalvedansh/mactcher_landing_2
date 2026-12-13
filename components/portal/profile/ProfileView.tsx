@@ -12,14 +12,14 @@ import { getMatchStats, getMatches, getMyResponsiveness, updateMyProfile } from 
 import { compactCount, displayHandle, platformLabel } from '@/lib/matchr/utils/followers';
 import { describePackage, type CreatorPackage } from '@/lib/matchr/utils/packages';
 import { categoryLabel } from '@/lib/matchr/options';
-import { isValidUrl } from '../ProfileCard';
+import { formatBudget, isValidUrl } from '../ProfileCard';
 import { Avatar, errorText } from '../ui';
 import { showAlert } from '../dialogs';
 import { CreatorReviews } from './CreatorReviews';
 import { BusinessVerifyModal } from './Verify';
 import { Icon, MatchrLogo, Verified, type IconName } from '../icons';
 import { CompanyLogo, GLYPH, PlatformLogo } from './brandLogos';
-import { CAMPAIGN_TYPES, CampaignIcon, DELIVERABLE_ICON, VIBES, VibeIcon, withSaved } from './brandIcons';
+import { BudgetIcon, CAMPAIGN_TYPES, CampaignIcon, DELIVERABLE_ICON, PeriodIcon, VIBES, VibeIcon, withSaved } from './brandIcons';
 import { SectionEditor, type SectionKey } from './SectionEditors';
 
 const PAYMENT_LABEL: Record<PaymentMode, string> = { bank_transfer: 'Bank transfer', upi: 'UPI', cheque: 'Cheque', paypal: 'PayPal' };
@@ -40,13 +40,15 @@ type Props = {
   onRequestQuote?: () => void;
   /** Own creator profile: beside the name when not verified (the Get Verified pill). */
   nameExtra?: ReactNode;
+  /** Own creator profile: under the numbers, how the Instagram sync is going. */
+  statsNote?: ReactNode;
   /** Own profile: the "Add …" prompts open the edit sheet. */
   onEdit?: () => void;
   /** Own brand profile: verification updates the profile. */
   onProfileChange?: (p: AnyProfile) => void;
 };
 
-function CreatorProfile({ p, own, actions, onRequestQuote, nameExtra, onEdit, onProfileChange }: Omit<Props, 'profile'> & { p: InfluencerProfile }) {
+function CreatorProfile({ p, own, actions, onRequestQuote, nameExtra, statsNote, onEdit, onProfileChange }: Omit<Props, 'profile'> & { p: InfluencerProfile }) {
   const { scrollY } = useScroll();
   const still = useReducedMotion();
   // The photos scroll at half speed under the panel, as in the app.
@@ -106,6 +108,7 @@ function CreatorProfile({ p, own, actions, onRequestQuote, nameExtra, onEdit, on
         {p.bio ? <p className="cp__bio">{p.bio}</p> : own && <p className="cp__bio">Add a bio so brands know what you make.</p>}
 
         <div className="cp__stats">{stats.map((s) => <div key={s.l} className="cp__stat"><b>{s.v}</b><span>{s.l}</span></div>)}</div>
+        {statsNote}
 
         {(workedWith.length > 0 || edit) && (
           <section className="cp__group">
@@ -195,14 +198,12 @@ function CreatorProfile({ p, own, actions, onRequestQuote, nameExtra, onEdit, on
   );
 }
 
-// mymatcher BrandProfileScreen formatCampaignDates: "23nov-23dec".
-function formatCampaignDates(days: number) {
-  if (!days) return 'Dates TBD';
-  const start = new Date();
+// Only a length is saved, so the dates are what it would be from today: "15jul-30jul".
+function datesFromToday(days: number) {
   const end = new Date();
-  end.setDate(start.getDate() + days);
-  const formatDt = (d: Date) => `${d.getDate()}${d.toLocaleString('default', { month: 'short' }).toLowerCase()}`;
-  return `${formatDt(start)}-${formatDt(end)}`;
+  end.setDate(end.getDate() + days);
+  const day = (d: Date) => `${d.getDate()}${d.toLocaleString('en-US', { month: 'short' }).toLowerCase()}`;
+  return `${day(new Date())}-${day(end)}`;
 }
 
 function formatReplyTime(seconds: number) {
@@ -241,8 +242,9 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
   const platforms = p.platforms ?? [];
   const budgetMin = p.budget_min || 0;
   const budgetMax = p.budget_max || 0;
-  const budgetStr = budgetMax > 0 ? `${budgetMin > 0 ? budgetMin / 1000 + 'k-' : ''}${budgetMax / 1000}k` : 'Negotiable';
+  const budget = formatBudget(budgetMin, budgetMax)?.replace('₹', '') ?? 'Negotiable';
   const days = p.campaign_days || 0;
+  const period = days ? datesFromToday(days) : 'Not set';
   const photos = (p.photos ?? []).filter(isValidUrl);
   const deliverables = ([
     ['reels', p.deliverable_reels ?? 0, 'Reel', 'Reels'],
@@ -316,58 +318,54 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
         </>
       )}
 
-      <div className="bp__two">
-        <div className="bp__mini">
-          <span className="bp__mini-label"><Icon name="wallet" size={18} />Campaign budget</span>
-          <b>{budgetStr}</b>
-          <span className="bp__mini-sub">per collaboration</span>
-        </div>
-        <div className="bp__mini">
-          <span className="bp__mini-label"><Icon name="calendar" size={18} />Campaign Period</span>
-          <b>{formatCampaignDates(days)}</b>
-          <span className="bp__mini-sub">{days ? `${days} days` : 'Not set'}</span>
-        </div>
-      </div>
-
-      {typeChoices.length > 0 && (
-        <div className="bp__card">
-          <h3>Campaign type</h3>
-          <div className="bp__types">
-            {typeChoices.map((t) => {
-              const picked = campaignTypes.includes(t);
-              return (
-                <button key={t} type="button" className={`bp__type${picked ? ' bp__type--picked' : ''}`} disabled={!pickable}
-                  role={pickable ? 'checkbox' : undefined} aria-checked={pickable ? picked : undefined} aria-label={t}
-                  onClick={() => togglePick('campaign_types', t)}>
-                  <CampaignIcon type={t} size={24} color={picked ? '#F05A28' : '#6B6B6B'} />{t.replace(' ', '\n')}
-                </button>
-              );
-            })}
+      <div className="bp__brief">
+        <div className="bp__facts" data-long={budget.length + period.length > 18}>
+          <div className="bp__fact">
+            <BudgetIcon />
+            <p>Campaign budget<b>{budget}</b><span>per collaboration</span></p>
           </div>
-          {pickable && campaignTypes.length === 0 && <p className="bp__card-note">Tap the ones you run. Creators see only what you pick.</p>}
+          <div className="bp__fact">
+            <PeriodIcon />
+            <p>Campaign Period<b>{period}</b>{days > 0 && <span>{days} {days === 1 ? 'day' : 'days'}</span>}</p>
+          </div>
         </div>
-      )}
 
-      {vibeChoices.length > 0 && (
-        <>
-          <div className="bp__row">
+        {typeChoices.length > 0 && (
+          <section className="bp__typebox">
+            <h2>Campaign Type</h2>
+            <div className="bp__types">
+              {typeChoices.map((t) => {
+                const picked = campaignTypes.includes(t);
+                return (
+                  <button key={t} type="button" className="bp__type" data-on={picked} disabled={!pickable} aria-label={t}
+                    role={pickable ? 'checkbox' : undefined} aria-checked={pickable ? picked : undefined}
+                    onClick={() => togglePick('campaign_types', t)}>
+                    <CampaignIcon type={t} />{t.replace(' ', '\n')}
+                  </button>
+                );
+              })}
+            </div>
+            {pickable && campaignTypes.length === 0 && <p className="bp__hint">Tap the ones you run. Creators see only what you pick.</p>}
+          </section>
+        )}
+
+        {vibeChoices.length > 0 && (
+          <section className="bp__vibebox">
             <h2>Brand vibe</h2>
-            {pickable && <span className="bp__hint">{vibes.length > 0 ? `${vibes.length} chosen` : 'Tap to choose'}</span>}
-          </div>
-          <div className="bp__vibes">
-            {vibeChoices.map((v) => {
-              const picked = vibes.includes(v);
-              return (
-                <button key={v} type="button" className={`bp__vibe${picked ? ' bp__vibe--picked' : ''}`} disabled={!pickable}
-                  role={pickable ? 'checkbox' : undefined} aria-checked={pickable ? picked : undefined} aria-label={v}
-                  onClick={() => togglePick('vibes', v)}>
-                  <VibeIcon vibe={v} size={22} /><span>{v}</span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+            <div className="bp__vibes">
+              {vibeChoices.map((v) => {
+                const picked = vibes.includes(v);
+                return (
+                  <button key={v} type="button" className="bp__vibe" data-on={picked} disabled={!pickable}
+                    role={pickable ? 'checkbox' : undefined} aria-checked={pickable ? picked : undefined}
+                    onClick={() => togglePick('vibes', v)}><VibeIcon vibe={v} /><span>{v}</span></button>
+                );
+              })}
+            </div>
+            {pickable && vibes.length === 0 && <p className="bp__hint">Tap the ones that fit your brand.</p>}
+          </section>
+        )}
+      </div>
 
       {own && (
         <>

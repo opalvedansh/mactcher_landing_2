@@ -93,6 +93,8 @@ export interface InfluencerProfile {
   age: number | null;
   gender: string | null;
   instagram_handle?: string | null;
+  /** Own profile only: when the numbers were last fetched from Instagram. */
+  instagram_synced_at?: string | null;
   platforms: string[];
   platform_followers?: PlatformFollowers;
   /** The account given for each platform, normalized by the server. */

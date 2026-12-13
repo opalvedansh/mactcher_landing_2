@@ -5,7 +5,7 @@
 // are the same (see Brand/InfluencerProfileScreen.tsx save handlers).
 import { useState } from 'react';
 import type { AnyProfile, BrandProfile, InfluencerProfile, PaymentMode, ProfileUpdate } from '@/lib/matchr/types';
-import { updateMyProfile, uploadImage } from '@/lib/matchr/api';
+import { cleanInstagram, updateMyProfile, uploadImage } from '@/lib/matchr/api';
 import { cropToAspect, IMAGE_ACCEPT, pickFile } from '@/lib/matchr/image';
 import { BRAND_CATEGORIES, CREATOR_CATEGORIES, GENDERS, MAX_BRAND_CATEGORIES, MAX_CREATOR_CATEGORIES, PLATFORMS } from '@/lib/matchr/options';
 import { HANDLE_PLACEHOLDERS, followerDrafts, handleDrafts, isSyncedCount, platformLabel, typedFollowers, typedHandles } from '@/lib/matchr/utils/followers';
@@ -79,7 +79,7 @@ export function PlatformFollowerRows({ profile, platforms, followers, setFollowe
 /** Uploads a blob: URL picked in this form; anything else is already a public URL. */
 const resolve = async (url: string) => (url.startsWith('blob:') ? uploadImage(await fetch(url).then((r) => r.blob())) : url);
 
-export function EditProfile({ profile, onClose, onSaved }: { profile: AnyProfile; onClose: () => void; onSaved: (p: AnyProfile) => void }) {
+export function EditProfile({ profile, onClose, onSaved }: { profile: AnyProfile; onClose: () => void; onSaved: (p: AnyProfile, newHandle?: string) => void }) {
   const isBrand = profile.role === 'brand';
   const b = profile as BrandProfile;
   const c = profile as InfluencerProfile;
@@ -144,6 +144,10 @@ export function EditProfile({ profile, onClose, onSaved }: { profile: AnyProfile
         platform_followers: typedFollowers(followers, profile.platform_followers, platforms),
         ...(location ? { location: location.name, lat: location.lat, lng: location.lng } : {}),
       };
+      const handle = cleanInstagram(instagram);
+      // Once synced, a new handle is saved by the sync, together with its numbers: saved
+      // first, the server would refuse to sync it within a day of the last one.
+      const newHandle = !isBrand && handle && c.instagram_synced_at && handle !== cleanInstagram(c.instagram_handle) ? handle : undefined;
       const body: ProfileUpdate = isBrand
         ? {
           ...shared,
@@ -167,12 +171,12 @@ export function EditProfile({ profile, onClose, onSaved }: { profile: AnyProfile
           gender: gender || undefined,
           // Instagram has its own sync (the handle below the name).
           platform_handles: typedHandles(handles, platforms.filter((p) => p !== 'instagram')),
-          instagram_handle: instagram.replace(/^@/, '').trim().toLowerCase(),
+          ...(newHandle ? {} : { instagram_handle: handle }),
           worked_with: workedWith.split(',').map((s) => s.trim()).filter(Boolean),
           reels,
           packages: pkgs ?? [],
         };
-      onSaved(await updateMyProfile(body));
+      onSaved(await updateMyProfile(body), newHandle);
     } catch (e) {
       setError(errorText(e, 'Could not save your profile. Please try again.'));
     } finally {

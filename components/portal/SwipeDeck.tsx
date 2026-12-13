@@ -51,7 +51,8 @@ function TopCard({ x, nope, children, onSwipe, flingRef, onOpen, label }: {
       className="swipe-card" style={{ x, y, rotate, zIndex: 2 }}
       drag dragElastic={0.9} dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }} onDragEnd={onDragEnd}
       onDragStart={() => { dragged.current = true; }}
-      onTapStart={() => { dragged.current = false; }}
+      // Not onTapStart: framer-motion runs that after onDragStart when both fall in one frame.
+      onPointerDown={() => { dragged.current = false; }}
       // framer-motion also fires onTap for Enter on the focused card.
       onTap={() => !gone.current && !dragged.current && onOpen()} tabIndex={0}
       role="group" aria-roledescription="card" aria-label={`${label}. Press Enter to view the profile`}
@@ -105,8 +106,6 @@ export function SwipeDeck<T>({ items, keyOf, labelOf, renderCard, onSwipe, onOpe
         <div className="deck-actions">
           <button className="icon-btn deck-actions__pass" onClick={() => flingRef.current?.('left')} aria-label="Pass"><Icon name="close" size={28} width={2.6} /></button>
           <button className="icon-btn deck-actions__like" onClick={() => flingRef.current?.('right')} aria-label="Like"><NavIcon name="heart" size={26} /></button>
-          {/* The design's plain grey third button; it opens the profile, as tapping the card does. */}
-          <button className="icon-btn deck-actions__profile" onClick={() => onOpen(top)} aria-label="View profile" />
         </div>
       </div>
       <p className="deck-hint">Drag the card, or press <kbd aria-label="left arrow">←</kbd> <kbd aria-label="right arrow">→</kbd></p>
