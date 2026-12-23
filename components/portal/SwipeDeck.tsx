@@ -3,7 +3,7 @@
 // Web version of mymatcher src/features/swipe/SwipeDeck.tsx: drag the top
 // card past the threshold (or fling it), or use the buttons / arrow keys.
 // Tapping the card or swiping it up opens the profile.
-import { useEffect, useLayoutEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { animate, motion, useMotionValue, useTransform, type MotionValue, type PanInfo } from 'framer-motion';
 import type { SwipeDir } from '@/lib/matchr/useSwipeQueue';
 import { Icon, NavIcon } from './icons';
@@ -22,7 +22,9 @@ function TopCard({ x, nope, children, onSwipe, flingRef, onOpen, label }: {
 }) {
   const y = useMotionValue(0);
   // x is shared with the deck so the card behind can grow; a new top card starts centred.
-  useLayoutEffect(() => { x.set(0); }, [x]);
+  // Reset during the first render: the transforms below read x when created and only
+  // subscribe in a later layout effect, so a reset in an effect left them stuck tilted.
+  useState(() => x.jump(0));
   const rotate = useTransform(x, [-200, 200], [-15, 15]);
   const likeOpacity = useTransform(x, [20, DISTANCE], [0, 1]);
   const nopeOpacity = useTransform(x, [-DISTANCE, -20], [1, 0]);
