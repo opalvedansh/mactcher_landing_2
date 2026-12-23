@@ -44,15 +44,15 @@ export function brandCard(p: BrandProfile): Card {
   };
 }
 
-// Audience figures appear only when they came from an Instagram sync: a brand
-// deciding who to pay should never see a typed-in number as a measurement.
+// All three figures always show, as 0 when missing. Real numbers come only from an
+// Instagram sync: a brand deciding who to pay should never see a typed-in number as a measurement.
 export function creatorCard(p: InfluencerProfile): Card {
-  const stats: Card['stats'] = [];
-  if (p.stats_verified) {
-    if (p.followers > 0) stats.push({ value: compactCount(p.followers), label: 'Followers' });
-    if (p.engagement_rate > 0) stats.push({ value: `${Number(p.engagement_rate).toFixed(1)}%`, label: 'Engagement' });
-    if (p.avg_views > 0) stats.push({ value: compactCount(p.avg_views), label: 'Avg Views' });
-  }
+  const v = p.stats_verified;
+  const stats: Card['stats'] = [
+    { value: compactCount(v ? Number(p.followers) || 0 : 0), label: 'Followers' },
+    { value: compactCount(v ? Number(p.avg_views) || 0 : 0), label: 'Avg Views' },
+    { value: `${(v ? Number(p.engagement_rate) || 0 : 0).toFixed(1)}%`, label: 'Engagement' },
+  ];
   return {
     kind: 'creator',
     image: isValidUrl(p.avatar_url) ? p.avatar_url : (p.photos ?? []).find(isValidUrl) ?? null,
