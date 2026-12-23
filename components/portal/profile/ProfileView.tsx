@@ -20,7 +20,7 @@ import { BusinessVerifyModal } from './Verify';
 import { Icon, MatchrLogo, Verified, type IconName } from '../icons';
 import { CompanyLogo, GLYPH, PlatformLogo } from './brandLogos';
 import { BudgetIcon, CAMPAIGN_TYPES, CampaignIcon, DELIVERABLE_ICON, PeriodIcon, VIBES, VibeIcon, withSaved } from './brandIcons';
-import { SectionEditor, type SectionKey } from './SectionEditors';
+import { BudgetEditor, SectionEditor, type SectionKey } from './SectionEditors';
 
 const PAYMENT_LABEL: Record<PaymentMode, string> = { bank_transfer: 'Bank transfer', upi: 'UPI', cheque: 'Cheque', paypal: 'PayPal' };
 const PACKAGE_ICON: Record<CreatorPackage['type'], IconName> = { story: 'story', reel: 'reel', ugc: 'ugc', brand_collab: 'users', custom: 'star' };
@@ -223,6 +223,9 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
   const [resp, setResp] = useState<Responsiveness | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [savingPick, setSavingPick] = useState(false);
+  const [editingBudget, setEditingBudget] = useState(false);
+  // Deliverables and budget open their own small editor, not the whole profile.
+  const editBudget = own ? (onProfileChange ? () => setEditingBudget(true) : onEdit) : undefined;
 
   useEffect(() => {
     if (!own) return;
@@ -407,7 +410,7 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
       </div>
 
       {deliverables.length > 0 ? (
-        <div className="bp__card bp__card--deliv">
+        <div className={`bp__card bp__card--deliv${editBudget ? ' bp__card--tap' : ''}`} onClick={editBudget}>
           <h3>Deliverables</h3>
           <div className="bp__deliv">
             {deliverables.map(([key, n, one, many]) => (
@@ -415,14 +418,14 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
             ))}
           </div>
         </div>
-      ) : own && onEdit ? (
-        <button className="bp__empty" onClick={onEdit}><Icon name="plus" size={20} />Add the deliverables you ask for</button>
+      ) : editBudget ? (
+        <button className="bp__empty" onClick={editBudget}><Icon name="plus" size={20} />Add the deliverables you ask for</button>
       ) : null}
 
       {(budgetMin > 0 || budgetMax > 0) && (
         // Own profile: tapping the card opens the editor, as in the app; the pencil's click bubbles here too.
-        <div className={`bp__card${own && onEdit ? ' bp__card--tap' : ''}`} onClick={own ? onEdit : undefined}>
-          <h3>Budget details{own && onEdit && <button className="cp__pencil" aria-label="Edit budget"><Icon name="pencil" size={14} /></button>}</h3>
+        <div className={`bp__card${editBudget ? ' bp__card--tap' : ''}`} onClick={editBudget}>
+          <h3>Budget details{editBudget && <button className="cp__pencil" aria-label="Edit budget"><Icon name="pencil" size={14} /></button>}</h3>
           <div className="bp__split">
             <div>
               <span className="bp__label">Starting from</span>
@@ -525,6 +528,7 @@ function BrandProfile({ p, own, actions, onEdit, onProfileChange }: Omit<Props, 
           showAlert('Request sent', 'We are checking your details. The badge appears once they are confirmed.');
         }} />
       )}
+      {editingBudget && onProfileChange && <BudgetEditor profile={p} onClose={() => setEditingBudget(false)} onSaved={onProfileChange} />}
     </div>
   );
 }

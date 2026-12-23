@@ -4,7 +4,7 @@
 // EditWorkedWithModal, the Available On sheet and EditPackagesModal). Each one
 // saves only its own fields, with the app's payloads.
 import { useState, type ReactNode } from 'react';
-import type { AnyProfile, InfluencerProfile, ProfileUpdate } from '@/lib/matchr/types';
+import type { AnyProfile, BrandProfile, InfluencerProfile, PaymentMode, ProfileUpdate } from '@/lib/matchr/types';
 import { updateMyProfile } from '@/lib/matchr/api';
 import { PLATFORMS } from '@/lib/matchr/options';
 import { followerDrafts, handleDrafts, typedFollowers, typedHandles } from '@/lib/matchr/utils/followers';
@@ -13,7 +13,7 @@ import { PackageEditor } from '../PackageEditor';
 import { Modal, Spinner, errorText } from '../ui';
 import { showAlert } from '../dialogs';
 import { COMPANIES, CompanyLogo, PlatformLogo } from './brandLogos';
-import { PlatformFollowerRows } from './EditProfile';
+import { PAYMENT_MODES, PlatformFollowerRows, int } from './EditProfile';
 
 export type SectionKey = 'worked' | 'platforms' | 'packages';
 
@@ -28,6 +28,63 @@ function Sheet({ title, subtitle, saving, onSave, onClose, children }: {
       {children}
       <button className="qe-save" disabled={saving} onClick={onSave}>{saving ? <Spinner small /> : 'Save'}</button>
     </Modal>
+  );
+}
+
+/** The brand profile's Deliverables and Budget details cards: only those fields. */
+export function BudgetEditor({ profile: b, onClose, onSaved }: { profile: BrandProfile; onClose: () => void; onSaved: (p: AnyProfile) => void }) {
+  const [saving, setSaving] = useState(false);
+  const [reels, setReels] = useState(String(b.deliverable_reels ?? 0));
+  const [stories, setStories] = useState(String(b.deliverable_stories ?? 0));
+  const [posts, setPosts] = useState(String(b.deliverable_posts ?? 0));
+  const [budgetMin, setBudgetMin] = useState(b.budget_min ? String(b.budget_min) : '');
+  const [budgetMax, setBudgetMax] = useState(b.budget_max ? String(b.budget_max) : '');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode | ''>(b.payment_mode ?? '');
+  const [paymentDays, setPaymentDays] = useState(b.payment_days ? String(b.payment_days) : '');
+  const num = (value: string, set: (v: string) => void, label: string) => (
+    <label className="field grow"><span>{label}</span><input className="input" inputMode="numeric" value={value} onChange={(e) => set(e.target.value.replace(/\D/g, ''))} /></label>
+  );
+
+  const save = async () => {
+    const min = int(budgetMin) ?? 0;
+    const max = int(budgetMax) ?? 0;
+    if (min && max && min > max) return showAlert('Check the budget', 'The starting budget is above the maximum.');
+    setSaving(true);
+    try {
+      onSaved(await updateMyProfile({
+        deliverable_reels: Math.min(int(reels) ?? 0, 99),
+        deliverable_stories: Math.min(int(stories) ?? 0, 99),
+        deliverable_posts: Math.min(int(posts) ?? 0, 99),
+        budget_min: min,
+        budget_max: max,
+        payment_mode: paymentMode,
+        payment_days: Math.min(int(paymentDays) ?? 0, 90),
+      }));
+      onClose();
+    } catch (e) {
+      showAlert('Could not save', errorText(e, 'Check your connection and try again.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet title="Deliverables & budget" subtitle="What you ask creators for, and what you pay." saving={saving} onClose={onClose} onSave={save}>
+      <b className="qe-label">Deliverables</b>
+      <div className="row wrap">{num(reels, setReels, 'Reels')}{num(stories, setStories, 'Stories')}{num(posts, setPosts, 'Posts')}</div>
+      <b className="qe-label">Budget details</b>
+      <div className="row wrap">{num(budgetMin, setBudgetMin, 'Starting from (₹)')}{num(budgetMax, setBudgetMax, 'Up to (₹)')}</div>
+      <div className="row wrap">
+        <label className="field grow"><span>Payment</span>
+          <select className="select" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as PaymentMode | '')}>
+            <option value="">Not stated</option>
+            {PAYMENT_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
+        </label>
+        {num(paymentDays, setPaymentDays, 'Pay within (days)')}
+      </div>
+      <p className="qe-hint">Payment terms are yours to state. Matchr does not hold or guarantee payment.</p>
+    </Sheet>
   );
 }
 
