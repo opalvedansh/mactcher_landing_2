@@ -1447,3 +1447,13 @@ kbd {
 .bubble-row--mine .voice__meta { color: rgba(255, 255, 255, 0.85); }
 .voice__rate { font: inherit; font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.14); border: 0; border-radius: 8px; padding: 0 6px; cursor: pointer; }
 .bubble-row--mine .voice__rate { background: rgba(0, 0, 0, 0.18); }
+
+/* Onboarding platforms: an account field opens under the chips for each one picked. */
+.ob__handles { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 16px; border: 1px solid #262626; border-radius: 18px; background: #0a0a0a; animation: ob-drop 0.22s ease-out; }
+.ob__handles-title { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: #8a8a8a; }
+.ob__handle { display: flex; align-items: center; gap: 12px; animation: ob-drop 0.18s ease-out; }
+.ob__handle .cp__circle { flex: none; }
+.ob__handle-field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ob__handle-field > span { font-size: 12px; font-weight: 600; color: #a0a0a0; }
+.ob__handle-field .input { width: 100%; }
+@keyframes ob-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }

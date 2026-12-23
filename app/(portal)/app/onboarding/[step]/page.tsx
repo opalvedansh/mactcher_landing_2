@@ -19,6 +19,8 @@ import { cropToAspect, IMAGE_ACCEPT, pickFile } from '@/lib/matchr/image';
 import { LocationPicker, type LocationResult } from '@/components/portal/LocationPicker';
 import { PackageEditor } from '@/components/portal/PackageEditor';
 import { Spinner } from '@/components/portal/ui';
+import { PlatformLogo } from '@/components/portal/profile/brandLogos';
+import { HANDLE_PLACEHOLDERS, platformLabel } from '@/lib/matchr/utils/followers';
 
 type Next = (data: Partial<OnboardingData>) => void | Promise<void>;
 
@@ -200,6 +202,11 @@ function Step({ step, ...props }: StepProps & { step: string }) {
   const [dob, setDob] = useState(() => formatDob(data.dob ?? ''));
   const [gender, setGender] = useState<(typeof GENDERS)[number] | null>(GENDERS.find((g) => g === data.gender) ?? null);
   const [platforms, setPlatforms] = useState<string[]>(data.platforms ?? []);
+  // The creator's Instagram from the name step fills its row.
+  const [handles, setHandles] = useState<Record<string, string>>(() => ({
+    ...(data.instagramUsername ? { instagram: data.instagramUsername } : {}),
+    ...data.platformHandles,
+  }));
   const [categories, setCategories] = useState<string[]>(data.categories ?? []);
   const [location, setLocation] = useState<LocationResult | null>(data.location);
   const [bio, setBio] = useState(data.bio ?? '');
@@ -262,8 +269,33 @@ function Step({ step, ...props }: StepProps & { step: string }) {
       return frame({
         title: step === 'brand-platforms' ? 'Where do you\nupload content?' : 'Where do you\ncreate content?',
         subtitle: 'Select every platform you use.',
-        footer: <NextButton disabled={platforms.length === 0} onClick={() => next({ platforms })} />,
-        children: <MultiSelect options={PLATFORMS} value={platforms} onChange={setPlatforms} />,
+        footer: (
+          <NextButton
+            disabled={platforms.length === 0 || platforms.some((p) => !handles[p]?.trim())}
+            onClick={() => next({ platforms, platformHandles: Object.fromEntries(platforms.map((p) => [p, handles[p].trim()])) })}
+          />
+        ),
+        children: (
+          <>
+            <MultiSelect options={PLATFORMS} value={platforms} onChange={setPlatforms} />
+            {platforms.length > 0 && (
+              <div className="ob__handles">
+                <p className="ob__handles-title">Your accounts</p>
+                {PLATFORMS.filter((p) => platforms.includes(p.id)).map(({ id }) => (
+                  <label key={id} className="ob__handle">
+                    <PlatformLogo id={id} />
+                    <span className="ob__handle-field">
+                      <span>{platformLabel(id)}</span>
+                      <input className="input" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                        placeholder={HANDLE_PLACEHOLDERS[id] ?? 'Username or link'}
+                        value={handles[id] ?? ''} onChange={(e) => setHandles({ ...handles, [id]: e.target.value })} />
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </>
+        ),
       });
     case 'categories':
       return frame({

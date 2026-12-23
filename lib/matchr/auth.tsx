@@ -5,10 +5,11 @@ import { type User } from '@supabase/supabase-js';
 
 import { supabase } from './supabase';
 import { updateMyProfile, uploadImage, syncInstagram, deleteMyAccount } from './api';
-import api from './client';
+import api, { ApiError } from './client';
 import { socketService } from './socket';
 import { checkDob, formatDob } from './utils/dob';
 import { completePackages, toPackageDrafts, type CreatorPackage } from './utils/packages';
+import { typedHandles } from './utils/followers';
 
 // The portal lives under /app; the bare origin is the landing page.
 const webRedirectUrl = () => window.location.origin + '/app';
@@ -21,6 +22,8 @@ export interface OnboardingData {
   dob: string;
   gender: string;
   platforms: string[];
+  /** Username or link per picked platform, keyed by platform id. */
+  platformHandles?: Record<string, string>;
   categories: string[];
   location: { name: string; lat: number; lng: number } | null;
   bio: string;
@@ -493,12 +496,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               categories:     onboardingData.categories?.length ? onboardingData.categories : undefined,
               campaign_types: onboardingData.campaigns?.length  ? onboardingData.campaigns  : undefined,
               platforms:      onboardingData.platforms?.length  ? onboardingData.platforms  : undefined,
+              platform_handles: typedHandles(onboardingData.platformHandles ?? {}, onboardingData.platforms ?? []),
               location:       onboardingData.location?.name     || undefined,
               lat:            onboardingData.location?.lat      ?? undefined,
               lng:            onboardingData.location?.lng      ?? undefined,
               website:        onboardingData.website             || undefined,
             });
           } else {
+            // Instagram goes through its own sync; the platforms step can change the name step's handle.
+            const instagram = (onboardingData.platforms?.includes('instagram') && onboardingData.platformHandles?.instagram) || onboardingData.instagramUsername;
             // Drafts from before the DOB step auto-formatted may hold bare digits.
             const dob = checkDob(formatDob(onboardingData.dob || ''));
             const packages = completePackages(toPackageDrafts(onboardingData.packages));
@@ -509,25 +515,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               photos:     finalPhotos.length ? finalPhotos : undefined,
               categories: onboardingData.categories?.length ? onboardingData.categories : undefined,
               platforms:  onboardingData.platforms?.length  ? onboardingData.platforms  : undefined,
+              platform_handles: typedHandles(onboardingData.platformHandles ?? {}, (onboardingData.platforms ?? []).filter((p) => p !== 'instagram')),
               gender:     onboardingData.gender       || undefined,
               dob:        dob.ok ? dob.iso : undefined,
               packages:   packages ?? undefined,
               location:   onboardingData.location?.name    || undefined,
               lat:        onboardingData.location?.lat     ?? undefined,
               lng:        onboardingData.location?.lng     ?? undefined,
-              instagram_handle: onboardingData.instagramUsername || undefined,
+              instagram_handle: instagram || undefined,
             });
 
             // Fire off the Instagram scrape in the background (fire-and-forget)
-            if (onboardingData.instagramUsername) {
-              syncInstagram(onboardingData.instagramUsername).catch(e => {
+            if (instagram) {
+              syncInstagram(instagram).catch(e => {
                 console.warn('[API] Background Instagram sync failed:', e);
               });
             }
           }
         } catch (e) {
           console.error('[API] updateMyProfile on complete failed:', e);
-          alert("Failed to save profile. Please try again.");
+          // The server names what it refused, such as an account it can't read.
+          alert(e instanceof ApiError && e.status === 400 ? e.message : "Failed to save profile. Please try again.");
           return false; // HALT EXECUTION
         }
       }
