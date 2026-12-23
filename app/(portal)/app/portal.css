@@ -1428,3 +1428,22 @@ kbd {
 .se-share__arrow { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #ff6b2b; color: #fff; }
 .se-cf:disabled, .se-share:disabled { opacity: 0.5; cursor: default; }
 .se-cf:not(:disabled):active, .se-share:not(:disabled):active { opacity: 0.7; }
+
+/* Voice notes: play button, loudness bars that fill as it plays, time and speed. */
+.voice { display: flex; align-items: center; gap: 10px; width: 236px; max-width: 100%; padding: 2px 0; }
+.voice audio { display: none; }
+.voice__play { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; border: 0; cursor: pointer; transition: transform 0.12s; }
+.voice__play:active { transform: scale(0.92); }
+.voice__play[aria-label^="Play"] svg { margin-left: 2px; }
+.bubble-row--mine .voice__play { background: rgba(0, 0, 0, 0.18); }
+.voice__spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: spin 0.8s linear infinite; }
+.voice__body { flex: 1; min-width: 0; }
+.voice__wave { display: flex; align-items: center; justify-content: space-between; height: 28px; cursor: pointer; }
+.voice__wave span { width: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); transition: background 0.1s; }
+.voice__wave span.on { background: #ff8a55; }
+.bubble-row--mine .voice__wave span { background: rgba(255, 255, 255, 0.4); }
+.bubble-row--mine .voice__wave span.on { background: rgba(255, 255, 255, 0.95); }
+.voice__meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; line-height: 16px; color: #9a9a9a; font-variant-numeric: tabular-nums; }
+.bubble-row--mine .voice__meta { color: rgba(255, 255, 255, 0.85); }
+.voice__rate { font: inherit; font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.14); border: 0; border-radius: 8px; padding: 0 6px; cursor: pointer; }
+.bubble-row--mine .voice__rate { background: rgba(0, 0, 0, 0.18); }

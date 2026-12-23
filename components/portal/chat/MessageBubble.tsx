@@ -4,9 +4,10 @@
 import { memo } from 'react';
 import type { ChatMessage } from '@/lib/matchr/types';
 import type { SendState } from '@/lib/matchr/chat/useConversation';
-import { describeMessage, fileTypeLabel, formatBytes, formatClock, formatDuration } from '@/lib/matchr/chat/format';
+import { describeMessage, fileTypeLabel, formatBytes, formatClock } from '@/lib/matchr/chat/format';
 import { Avatar } from '../ui';
 import { Icon } from '../icons';
+import { VoiceNote } from './VoiceNote';
 
 function ticks(m: ChatMessage, send?: SendState) {
   if (send?.status === 'failed') return '!';
@@ -26,12 +27,7 @@ function Attachment({ m }: { m: ChatMessage }) {
     case 'video':
       return src ? <video className="bubble__media" src={src} controls preload="metadata" /> : <span className="row" style={{ gap: 6 }}><Icon name="video" size={16} /> Video</span>;
     case 'audio':
-      return src ? (
-        <div className="stack" style={{ gap: 4 }}>
-          <audio src={src} controls preload="metadata" style={{ maxWidth: 260 }} />
-          {a.duration_ms ? <span className="small" style={{ opacity: 0.75 }}><Icon name="mic" size={12} /> {formatDuration(a.duration_ms)}</span> : null}
-        </div>
-      ) : <span className="row" style={{ gap: 6 }}><Icon name="mic" size={16} /> Voice message</span>;
+      return src ? <VoiceNote id={m.id} src={src} durationMs={a.duration_ms} waveform={a.waveform} /> : <span className="row" style={{ gap: 6 }}><Icon name="mic" size={16} /> Voice message</span>;
     case 'document':
       return (
         <a className="row" href={src} target="_blank" rel="noreferrer" download={a.name} style={{ textDecoration: 'underline' }}>
@@ -73,7 +69,7 @@ export const MessageBubble = memo(function MessageBubble({ m, mine, avatar, name
         role="button" tabIndex={0} aria-label="Message options"
         onClick={(e) => {
           // Links, players and downloads inside the bubble act on their own.
-          if ((e.target as HTMLElement).closest('a,audio,video')) return;
+          if ((e.target as HTMLElement).closest('a,audio,video,.voice')) return;
           onOpenActions(m);
         }}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpenActions(m)}
